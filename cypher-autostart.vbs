@@ -1,5 +1,5 @@
 ' ═══════════════════════════════════════════════════════════════════════════
-'  J.A.R.V.I.S. — Silent Auto-Start (single, race-free launcher)
+'  C.Y.P.H.E.R. — Silent Auto-Start (single, race-free launcher)
 ' ═══════════════════════════════════════════════════════════════════════════
 '  Launch order:
 '    [1] Python Flask OS server  (port 5001)  — OS ops, recording, WhatsApp
@@ -25,17 +25,17 @@ q = Chr(34)   ' double-quote character
 Dim electronExe, electronApp, pythonScript
 electronExe  = rootDir & "\electron\node_modules\electron\dist\electron.exe"
 electronApp  = rootDir & "\electron"
-pythonScript = rootDir & "\python\jarvis_server.py"
+pythonScript = rootDir & "\python\cypher_server.py"
 
 ' ── Verify electron binary exists ─────────────────────────────────────────────
 If Not objFSO.FileExists(electronExe) Then
-    MsgBox "JARVIS Error: Electron binary not found at:" & vbCrLf & electronExe & _
-           vbCrLf & vbCrLf & "Run: cd electron && npm install", vbCritical, "JARVIS"
+    MsgBox "CYPHER Error: Electron binary not found at:" & vbCrLf & electronExe & _
+           vbCrLf & vbCrLf & "Run: cd electron && npm install", vbCritical, "CYPHER"
     WScript.Quit 1
 End If
 
 ' ── [1/2] Start Python Flask OS server (port 5001) — hidden, correct quoting ──
-'  Produces:  cmd /c python "C:\...\jarvis_server.py"
+'  Produces:  cmd /c python "C:\...\cypher_server.py"
 Dim pyCmd
 pyCmd = "cmd /c python " & q & pythonScript & q
 objShell.Run pyCmd, 0, False

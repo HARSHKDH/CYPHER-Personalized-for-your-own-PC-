@@ -1,7 +1,7 @@
 {
-  "name": "jarvis-client",
+  "name": "cypher-client",
   "version": "5.0.0",
-  "description": "J.A.R.V.I.S. AI Assistant — React Frontend",
+  "description": "C.Y.P.H.E.R. AI Assistant — React Frontend",
   "private": true,
   "type": "module",
   "scripts": {

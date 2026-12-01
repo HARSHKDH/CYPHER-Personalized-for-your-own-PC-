@@ -1,11 +1,11 @@
 import React from 'react';
-import { useJarvisContext } from '../context/JarvisContext';
+import { useCypherContext } from '../context/CypherContext';
 
 const EXPERTS = [
   {
     id: 'jarvis',
     icon: '🤖',
-    name: 'J.A.R.V.I.S.',
+    name: 'C.Y.P.H.E.R.',
     desc: 'General AI + OS Control',
     color: 'var(--cyan)',
   },
@@ -61,7 +61,7 @@ const EXPERTS = [
 ];
 
 const ExpertPanel = () => {
-  const { expertId, setExpertId } = useJarvisContext();
+  const { expertId, setExpertId } = useCypherContext();
 
   return (
     <div className="expert-panel">

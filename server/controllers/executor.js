@@ -449,7 +449,7 @@ const executeOsCommand = async (action, target, details = {}, sessionId = '', ra
       req.on('error', (err) => {
         resolve({
           success: false,
-          message: `Python server (port 5001) unreachable. Start it with: python python/jarvis_server.py — Error: ${err.message}`,
+          message: `Python server (port 5001) unreachable. Start it with: python python/cypher_server.py — Error: ${err.message}`,
         });
       });
       req.setTimeout(requestTimeout, () => {

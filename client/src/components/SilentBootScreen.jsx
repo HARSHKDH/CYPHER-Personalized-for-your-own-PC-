@@ -4,7 +4,7 @@ import { useSilentFaceAuth } from '../hooks/useSilentFaceAuth';
 /**
  * SilentBootScreen
  *
- * Renders a full-screen JARVIS boot animation while face recognition
+ * Renders a full-screen CYPHER boot animation while face recognition
  * runs silently in the background. The camera feed is hidden (1×1 px, opacity 0).
  *
  * Props:
@@ -18,7 +18,7 @@ const SilentBootScreen = ({ onAuthenticated, onFailed, enabled = true }) => {
 
   // Boot sequence lines that appear one by one
   const BOOT_LINES = [
-    'JARVIS INITIALIZING...',
+    'CYPHER INITIALIZING...',
     'LOADING NEURAL CORE',
     'ESTABLISHING SECURE CHANNEL',
     'CALIBRATING SENSORS',
@@ -148,14 +148,14 @@ const SilentBootScreen = ({ onAuthenticated, onFailed, enabled = true }) => {
         marginBottom: '6px',
         animation: 'sb-flicker 5s ease-in-out infinite',
       }}>
-        J.A.R.V.I.S
+        C.Y.P.H.E.R
       </div>
       <div style={{
         fontFamily: 'monospace', fontSize: '9px',
         color: 'rgba(var(--cyan-rgb),0.45)', letterSpacing: '0.3em',
         marginBottom: '40px',
       }}>
-        JUST A RATHER VERY INTELLIGENT SYSTEM
+        YOUR PERSONAL AI ASSISTANT
       </div>
 
       {/* ── Boot log lines ── */}

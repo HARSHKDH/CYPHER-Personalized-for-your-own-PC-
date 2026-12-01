@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-J.A.R.V.I.S. Voice Verification — verify.py
+C.Y.P.H.E.R. Voice Verification — verify.py
 Compares an audio sample against a stored voiceprint using cosine similarity.
 
 Usage: python verify.py <audio_file_path> '<voiceprint_json_array>'

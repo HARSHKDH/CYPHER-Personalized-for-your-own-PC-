@@ -8,7 +8,7 @@ import CommandInput from './CommandInput';
 import HexGrid from './HexGrid';
 import ScanLine from './ScanLine';
 import MiniHUD from './MiniHUD';
-import { useJarvisContext } from '../context/JarvisContext';
+import { useCypherContext } from '../context/CypherContext';
 import { useSystemStats } from '../hooks/useSystemStats';
 import { Trash2, RefreshCw, Zap, Monitor, Globe, Mic2, FileSearch, Camera } from 'lucide-react';
 
@@ -16,7 +16,7 @@ const HUD = () => {
   const {
     listening, speaking, thinking, messages, commandHistory,
     sendCommand, clearMessages, sessionId, socket,
-  } = useJarvisContext();
+  } = useCypherContext();
 
   const { cpu, ram, temperature, uptime, mongoStatus, apiStatus } = useSystemStats();
 

@@ -6,14 +6,14 @@
  * Every colour in index.css resolves from RGB channel tokens scoped to
  * that attribute, so flipping it re-skins the whole app with no React
  * re-render required. That matters here because the boot, auth and
- * enrollment screens live outside JarvisProvider.
+ * enrollment screens live outside CypherProvider.
  */
 
-const THEME_KEY = 'jarvis_theme';
+const THEME_KEY = 'cypher_theme';
 
 export const THEMES = ['dark', 'light'];
 
-// JARVIS ships dark. We deliberately do NOT follow prefers-color-scheme on
+// CYPHER ships dark. We deliberately do NOT follow prefers-color-scheme on
 // first run — a returning user should always see the HUD they remember.
 export const DEFAULT_THEME = 'dark';
 

@@ -22,7 +22,7 @@ let   _vadRmsLog         = 0;    // rate-limit debug log
  * @param {(text: string) => void} onTranscript  called with each transcript
  * @param {boolean} enabled                        start/stop listening
  * @param {() => boolean} isSpeakingRef            optional: returns true while
- *                                                 JARVIS is talking (so we don't
+ *                                                 CYPHER is talking (so we don't
  *                                                 record its own TTS output)
  */
 export const useVADTranscribe = (onTranscript, enabled, isSpeaking = () => false) => {
@@ -102,7 +102,7 @@ export const useVADTranscribe = (onTranscript, enabled, isSpeaking = () => false
 
       intervalRef.current = setInterval(() => {
         if (!activeRef.current) return;
-        // Don't record JARVIS's own TTS voice.
+        // Don't record CYPHER's own TTS voice.
         if (isSpeakingRef.current?.()) return;
 
         analyserRef.current.getByteFrequencyData(buf);

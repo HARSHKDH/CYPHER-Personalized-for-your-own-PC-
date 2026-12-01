@@ -1,8 +1,8 @@
 ﻿<div align="center">
 
-# ⚡ J.A.R.V.I.S. v5.0
+# ⚡ C.Y.P.H.E.R. v5.0
 
-### *Just A Rather Very Intelligent System*
+### *Your Personal AI Assistant*
 
 [![Node.js](https://img.shields.io/badge/Node.js-≥18.0-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
@@ -21,7 +21,7 @@
 
 ## 📸 Screenshots
 
-> *Launch JARVIS with a double-click, speak your command, and watch the holographic HUD respond in real-time.*
+> *Launch CYPHER with a double-click, speak your command, and watch the holographic HUD respond in real-time.*
 
 ---
 
@@ -29,9 +29,9 @@
 
 | Feature | Description |
 |---------|-------------|
-| 🎤 **Wake Word Detection** | Say *"Hey JARVIS"*, *"Jarvis"*, or *"Computer"* to activate |
+| 🎤 **Wake Word Detection** | Say *"Hey CYPHER"*, *"Cypher"*, or *"Computer"* to activate |
 | 🤖 **Dual AI Brain** | Google Gemini (default) or Anthropic Claude — swap with one config line |
-| 🎭 **8 Expert Personas** | JARVIS, Physicist, Neurosurgeon, Coach, Lawyer, Financial Analyst, Developer, Historian |
+| 🎭 **8 Expert Personas** | CYPHER, Physicist, Neurosurgeon, Coach, Lawyer, Financial Analyst, Developer, Historian |
 | 🖥️ **OS Automation** | Open apps, take screenshots, control volume, lock/sleep system |
 | 🌐 **Browser Control** | Google, YouTube, GitHub — navigate by voice |
 | 💬 **WhatsApp Automation** | Send messages and files via WhatsApp Web |
@@ -50,7 +50,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                     J.A.R.V.I.S. v5.0                       │
+│                     C.Y.P.H.E.R. v5.0                       │
 │                                                             │
 │  ┌─────────────┐    WebSocket / REST    ┌─────────────────┐ │
 │  │  React HUD  │◄──────────────────────►│  Express Server │ │
@@ -74,7 +74,7 @@
 ## 📁 Project Structure
 
 ```
-JARVIS/
+CYPHER/
 ├── 📁 client/                  ← React + Vite Frontend (Port 5173)
 │   ├── src/
 │   │   ├── components/
@@ -84,7 +84,7 @@ JARVIS/
 │   │   │   ├── CommandInput.jsx     Voice + text input bar
 │   │   │   ├── EnrollmentFlow.jsx   Face/voice enrollment UI
 │   │   │   ├── ExpertPanel.jsx      Persona selector panel
-│   │   │   ├── GreetingBubble.jsx   JARVIS greeting overlay
+│   │   │   ├── GreetingBubble.jsx   CYPHER greeting overlay
 │   │   │   ├── HUD.jsx              Main holographic interface
 │   │   │   ├── HexGrid.jsx          Background hex grid animation
 │   │   │   ├── MessageBubble.jsx    Individual message component
@@ -151,14 +151,14 @@ JARVIS/
 │   └── requirements_auth.txt   Auth-specific dependencies
 │
 ├── 📁 scripts/                 ← Windows Utility Scripts
-│   ├── install-startup.ps1     Register JARVIS at Windows startup
+│   ├── install-startup.ps1     Register CYPHER at Windows startup
 │   ├── fix-and-reinstall-startup.ps1  Fix/repair startup entry
-│   └── uninstall-startup.ps1   Remove JARVIS from startup
+│   └── uninstall-startup.ps1   Remove CYPHER from startup
 │
 ├── 📁 logs/                    ← Runtime Logs (git-ignored)
 │
-├── jarvis-start.bat            One-click launcher (recommended)
-├── jarvis-autostart.vbs        Silent autostart helper
+├── cypher-start.bat            One-click launcher (recommended)
+├── cypher-autostart.vbs        Silent autostart helper
 ├── package.json                Root scripts (concurrently)
 ├── .gitignore
 └── README.md
@@ -268,11 +268,11 @@ cd ..
 
 ---
 
-## 🚀 Running JARVIS
+## 🚀 Running CYPHER
 
 ### Option A — One-Click Launch *(Windows, Recommended)*
 ```
-Double-click: jarvis-start.bat
+Double-click: cypher-start.bat
 ```
 This automatically starts the server, client, and Electron overlay.
 
@@ -302,17 +302,17 @@ powershell -ExecutionPolicy Bypass -File scripts\install-startup.ps1
 ## 🎤 Voice Commands Reference
 
 ### Wake Words
-Activate JARVIS by saying any of:
-- `"Jarvis"` | `"Hey Jarvis"` | `"OK Jarvis"` | `"Computer"`
+Activate CYPHER by saying any of:
+- `"Cypher"` | `"Hey Cypher"` | `"OK Cypher"` | `"Computer"`
 
 ---
 
 ### 🔍 Information & Search
 ```
-"Jarvis, what is the latest news in AI?"
-"Jarvis, explain quantum entanglement"
-"Jarvis, what's the weather today?"
-"Jarvis, search for best restaurants near me"
+"Cypher, what is the latest news in AI?"
+"Cypher, explain quantum entanglement"
+"Cypher, what's the weather today?"
+"Cypher, search for best restaurants near me"
 ```
 
 ### 🌐 Browser Control
@@ -373,16 +373,16 @@ Use the **Light Mode / Dark Mode** button in the top-right corner (or the status
 
 ### 🎭 Expert Modes
 ```
-"Jarvis, switch to developer mode"
-"Jarvis, activate physicist mode"
-"Jarvis, switch to financial analyst"
+"Cypher, switch to developer mode"
+"Cypher, activate physicist mode"
+"Cypher, switch to financial analyst"
 ```
 
 ### 🧠 Memory
 ```
-"Jarvis, what did we discuss earlier?"
-"Jarvis, summarize our conversation"
-"Jarvis, recall my last session"
+"Cypher, what did we discuss earlier?"
+"Cypher, summarize our conversation"
+"Cypher, recall my last session"
 ```
 
 ---
@@ -391,7 +391,7 @@ Use the **Light Mode / Dark Mode** button in the top-right corner (or the status
 
 | Persona | Codename | Specialty |
 |---------|----------|-----------|
-| 🤖 | **J.A.R.V.I.S.** | General AI + OS Control — default mode |
+| 🤖 | **C.Y.P.H.E.R.** | General AI + OS Control — default mode |
 | ⚛️ | **Dr. Feynman** | Nobel Physicist — science explainer |
 | 🧠 | **Dr. Chen** | World-class Neurosurgeon |
 | 🏆 | **Coach Elite** | Olympic Performance Coach |
@@ -401,7 +401,7 @@ Use the **Light Mode / Dark Mode** button in the top-right corner (or the status
 | 📜 | **Prof. Historia** | World Historian |
 
 Switch by clicking a persona card in the left panel, or say:
-> *"Jarvis, activate developer mode"*
+> *"Cypher, activate developer mode"*
 
 ---
 
@@ -433,11 +433,11 @@ Switch by clicking a persona card in the left panel, or say:
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `jarvis:thinking` | `{ sessionId }` | Processing started |
-| `jarvis:searching` | `{ sessionId }` | Web search triggered |
-| `jarvis:executing` | `{ action, target }` | OS action running |
-| `jarvis:response` | Full response object | Final answer delivered |
-| `jarvis:error` | `{ message }` | Error occurred |
+| `cypher:thinking` | `{ sessionId }` | Processing started |
+| `cypher:searching` | `{ sessionId }` | Web search triggered |
+| `cypher:executing` | `{ action, target }` | OS action running |
+| `cypher:response` | Full response object | Final answer delivered |
+| `cypher:error` | `{ message }` | Error occurred |
 
 ---
 
@@ -583,8 +583,8 @@ This project is for personal and educational use. All AI API usage must comply w
 
 <div align="center">
 
-*"Shall I run the startup sequence, sir?"* — **J.A.R.V.I.S.**
+*"Shall I run the startup sequence, sir?"* — **C.Y.P.H.E.R.**
 
-**⭐ Star this repo if JARVIS impressed you!**
+**⭐ Star this repo if CYPHER impressed you!**
 
 </div>

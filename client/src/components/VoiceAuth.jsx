@@ -419,7 +419,7 @@ const VoiceAuth = ({
             marginBottom: '4px',
             textTransform: 'uppercase',
           }}>
-            STARK INDUSTRIES · JARVIS v5.0
+            STARK INDUSTRIES · CYPHER v5.0
           </div>
           <div style={{
             fontFamily: 'var(--font-hud)',
@@ -564,7 +564,7 @@ const VoiceAuth = ({
             {isWakeWordListening && !isRecording && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'var(--font-hud)', fontSize: '8px', color: 'var(--text-muted)', letterSpacing: '0.12em' }}>
                 <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--green)', boxShadow: '0 0 6px var(--green)', animation: 'blink 2s ease-in-out infinite' }} />
-                SAY "HELLO JARVIS" TO AUTO-VERIFY
+                SAY "HELLO CYPHER" TO AUTO-VERIFY
               </div>
             )}
           </div>

@@ -1,26 +1,26 @@
-# =============================================================================
-# JARVIS Startup Fix - FINAL VERSION
+﻿# =============================================================================
+# CYPHER Startup Fix - FINAL VERSION
 # Uses HKCU Registry Run keys (no admin needed) + VBScript for silent launch
 # Fixes: ERR_CACHE_READ_FAILURE (Vite cache) + Electron path-to-app error
 # =============================================================================
 
 $ErrorActionPreference = "Continue"
 
-$JarvisRoot  = "C:\Users\hkhan\OneDrive\Desktop\JARVIS"
-$ServerDir   = Join-Path $JarvisRoot "server"
-$ClientDir   = Join-Path $JarvisRoot "client"
-$ElectronDir = Join-Path $JarvisRoot "electron"
-$LogDir      = Join-Path $JarvisRoot "logs"
+$CypherRoot  = "C:\Users\hkhan\OneDrive\Desktop\JARVIS"
+$ServerDir   = Join-Path $CypherRoot "server"
+$ClientDir   = Join-Path $CypherRoot "client"
+$ElectronDir = Join-Path $CypherRoot "electron"
+$LogDir      = Join-Path $CypherRoot "logs"
 
 if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Path $LogDir | Out-Null }
 
 Write-Host ""
-Write-Host "  JARVIS Startup Fix (No Admin Required)" -ForegroundColor Cyan
+Write-Host "  CYPHER Startup Fix (No Admin Required)" -ForegroundColor Cyan
 Write-Host "  ========================================" -ForegroundColor DarkCyan
 Write-Host ""
 
 # Step 1: Remove broken .bat.txt file
-$BrokenTxt = Join-Path $JarvisRoot "start_jarvis.bat.txt"
+$BrokenTxt = Join-Path $CypherRoot "start_jarvis.bat.txt"
 if (Test-Path $BrokenTxt) {
     Remove-Item $BrokenTxt -Force
     Write-Host "  [FIXED] Deleted start_jarvis.bat.txt (was opening in Notepad)" -ForegroundColor Green
@@ -96,26 +96,26 @@ Write-Host "  [OK] VBScript silent launchers created" -ForegroundColor DarkGreen
 # Step 4: Register in HKCU\Run (no admin, always runs on battery/AC, at login)
 $RegPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 
-Set-ItemProperty -Path $RegPath -Name "JARVIS_Server"   -Value "wscript.exe /nologo `"$ServerVbs`""
-Set-ItemProperty -Path $RegPath -Name "JARVIS_Client"   -Value "wscript.exe /nologo `"$ClientVbs`""
-Set-ItemProperty -Path $RegPath -Name "JARVIS_Electron" -Value "wscript.exe /nologo `"$ElectronVbs`""
-Set-ItemProperty -Path $RegPath -Name "JARVIS_Browser"  -Value "wscript.exe /nologo `"$BrowserVbs`""
+Set-ItemProperty -Path $RegPath -Name "CYPHER_Server"   -Value "wscript.exe /nologo `"$ServerVbs`""
+Set-ItemProperty -Path $RegPath -Name "CYPHER_Client"   -Value "wscript.exe /nologo `"$ClientVbs`""
+Set-ItemProperty -Path $RegPath -Name "CYPHER_Electron" -Value "wscript.exe /nologo `"$ElectronVbs`""
+Set-ItemProperty -Path $RegPath -Name "CYPHER_Browser"  -Value "wscript.exe /nologo `"$BrowserVbs`""
 
-# Remove any old JARVIS_Browser entry that had shorter delay
+# Remove any old CYPHER_Browser entry that had shorter delay
 $ErrorActionPreference = "SilentlyContinue"
-Remove-ItemProperty -Path $RegPath -Name "JARVIS_Browser_old" -ErrorAction SilentlyContinue
+Remove-ItemProperty -Path $RegPath -Name "CYPHER_Browser_old" -ErrorAction SilentlyContinue
 $ErrorActionPreference = "Continue"
 
-Write-Host "  [OK] JARVIS_Server   added to startup registry" -ForegroundColor Green
-Write-Host "  [OK] JARVIS_Client   added to startup registry" -ForegroundColor Green
-Write-Host "  [OK] JARVIS_Electron added to startup registry" -ForegroundColor Green
-Write-Host "  [OK] JARVIS_Browser  added to startup registry" -ForegroundColor Green
+Write-Host "  [OK] CYPHER_Server   added to startup registry" -ForegroundColor Green
+Write-Host "  [OK] CYPHER_Client   added to startup registry" -ForegroundColor Green
+Write-Host "  [OK] CYPHER_Electron added to startup registry" -ForegroundColor Green
+Write-Host "  [OK] CYPHER_Browser  added to startup registry" -ForegroundColor Green
 
 # Step 5: Delete old broken schtasks
 $ErrorActionPreference = "SilentlyContinue"
-schtasks /Delete /TN "JARVIS_Server"  /F 2>&1 | Out-Null
-schtasks /Delete /TN "JARVIS_Client"  /F 2>&1 | Out-Null
-schtasks /Delete /TN "JARVIS_Browser" /F 2>&1 | Out-Null
+schtasks /Delete /TN "CYPHER_Server"  /F 2>&1 | Out-Null
+schtasks /Delete /TN "CYPHER_Client"  /F 2>&1 | Out-Null
+schtasks /Delete /TN "CYPHER_Browser" /F 2>&1 | Out-Null
 $ErrorActionPreference = "Continue"
 Write-Host "  [OK] Removed old broken scheduled tasks" -ForegroundColor DarkGreen
 
@@ -124,7 +124,7 @@ Write-Host ""
 Write-Host "  Verifying startup registry entries..." -ForegroundColor Gray
 $reg = Get-ItemProperty $RegPath
 $ok = $true
-foreach ($name in @("JARVIS_Server","JARVIS_Client","JARVIS_Electron","JARVIS_Browser")) {
+foreach ($name in @("CYPHER_Server","CYPHER_Client","CYPHER_Electron","CYPHER_Browser")) {
     if ($reg.$name) {
         Write-Host "  [VERIFIED] $name -> $($reg.$name)" -ForegroundColor Cyan
     } else {
@@ -136,10 +136,10 @@ foreach ($name in @("JARVIS_Server","JARVIS_Client","JARVIS_Electron","JARVIS_Br
 Write-Host ""
 Write-Host "  ========================================================" -ForegroundColor DarkCyan
 if ($ok) {
-    Write-Host "  SUCCESS! JARVIS will now auto-start on every login." -ForegroundColor Green
+    Write-Host "  SUCCESS! CYPHER will now auto-start on every login." -ForegroundColor Green
     Write-Host ""
     Write-Host "  On next login (no windows will flash/appear):" -ForegroundColor White
-    Write-Host "   Instant : JARVIS server starts silently in background"  -ForegroundColor Gray
+    Write-Host "   Instant : CYPHER server starts silently in background"  -ForegroundColor Gray
     Write-Host "   +12s    : React UI (Vite) starts - cache cleared first" -ForegroundColor Gray
     Write-Host "   +20s    : Electron floating HUD launches (tray icon)"   -ForegroundColor Gray
     Write-Host "   +30s    : Chrome opens MINIMISED at localhost:5173"      -ForegroundColor Gray

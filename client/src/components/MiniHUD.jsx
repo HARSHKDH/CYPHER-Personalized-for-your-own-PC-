@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { useJarvisContext } from '../context/JarvisContext';
+import { useCypherContext } from '../context/CypherContext';
 import { Mic, MicOff, X, Maximize2, Camera, FileText, Search, Zap, ShieldOff, RefreshCw } from 'lucide-react';
 import ToastNotification from './ToastNotification';
 
@@ -156,14 +156,14 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
   const {
     sendCommand, thinking, speaking, listening, messages, socket, sessionId,
     wakeWordDetected, wakeWordHasCommand, voiceSupported,
-  } = useJarvisContext();
+  } = useCypherContext();
 
   // ── Keep visibleRef in sync with visible state ───────────────────────────
   useEffect(() => { visibleRef.current = visible; }, [visible]);
 
   // ── ALWAYS-ON wake word: active whenever this page is open (authenticated) ──
   // This is SEPARATE from the auth-time wake word in App.jsx.
-  // When "Hello JARVIS" is detected here, pop the MiniHUD open and greet.
+  // When "Hello CYPHER" is detected here, pop the MiniHUD open and greet.
   const handleWakeWordOnWebsite = useCallback((transcript) => {
     if (locked) {
       // Locked state → trigger reauth instead
@@ -190,7 +190,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
     setTimeout(() => inputRef.current?.focus(), 350);
   }, [locked, onReauth]);
 
-  // Wake word is detected by the shared useVoice instance in useJarvis (via JarvisContext).
+  // Wake word is detected by the shared useVoice instance in useCypher (via CypherContext).
   // The wakeWordDetected effect below (line ~800) handles the UI pop-up.
   // We do NOT run a separate useWakeWord here — that caused 3 concurrent listeners
   // (useWakeWord here + useVoice + useVADTranscribe) which doubled responses.
@@ -255,7 +255,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
   const [sleepMode, setSleepMode] = useState(false);
   const [listeningPaused, setListeningPaused] = useState(false);
 
-  // Local TTS helper (JARVIS voice) — reused for reminder announcements.
+  // Local TTS helper (CYPHER voice) — reused for reminder announcements.
   const speakText = useCallback((text) => {
     if (!text || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
@@ -306,12 +306,12 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
     }, 2000);
   }, []);
 
-  // ── Poll /api/jarvis/record/status every 2 seconds ──────────────────────
+  // ── Poll /api/cypher/record/status every 2 seconds ──────────────────────
   useEffect(() => {
     const poll = async () => {
       if (document.hidden) return; // skip when tab is in background
       try {
-        const res = await fetch(`${SERVER}/api/jarvis/record/status`);
+        const res = await fetch(`${SERVER}/api/cypher/record/status`);
         if (!res.ok) return;
         const data = await res.json();
         setIsScreenRecording(!!data.isRecording);
@@ -740,8 +740,8 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
       }
     };
 
-    socket.on('jarvis:response', handleResponse);
-    return () => socket.off('jarvis:response', handleResponse);
+    socket.on('cypher:response', handleResponse);
+    return () => socket.off('cypher:response', handleResponse);
   }, [socket, showVolumeWidget, volumeWidget.level, showBrightnessWidget, showSysCards, showClipboardPanel]);
 
   // ── Conversation Mode socket events (help / status / reminder / mode) ──
@@ -761,17 +761,17 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
     };
     const onListening = (data) => setListeningPaused(data?.listening === false);
 
-    socket.on('jarvis:help', onHelp);
-    socket.on('jarvis:status', onStatus);
-    socket.on('jarvis:reminder', onReminder);
-    socket.on('jarvis:mode', onMode);
-    socket.on('jarvis:listening', onListening);
+    socket.on('cypher:help', onHelp);
+    socket.on('cypher:status', onStatus);
+    socket.on('cypher:reminder', onReminder);
+    socket.on('cypher:mode', onMode);
+    socket.on('cypher:listening', onListening);
     return () => {
-      socket.off('jarvis:help', onHelp);
-      socket.off('jarvis:status', onStatus);
-      socket.off('jarvis:reminder', onReminder);
-      socket.off('jarvis:mode', onMode);
-      socket.off('jarvis:listening', onListening);
+      socket.off('cypher:help', onHelp);
+      socket.off('cypher:status', onStatus);
+      socket.off('cypher:reminder', onReminder);
+      socket.off('cypher:mode', onMode);
+      socket.off('cypher:listening', onListening);
     };
   }, [socket, showHelpPanel, showStatusPanel, speakText]);
 
@@ -779,7 +779,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
     if (volumeHideTimerRef.current) clearTimeout(volumeHideTimerRef.current);
   }, []);
 
-  const lastJarvisMsg = messages.filter(m => m.role === 'jarvis').slice(-1)[0];
+  const lastCypherMsg = messages.filter(m => m.role === 'jarvis').slice(-1)[0];
 
   // ── Mic permission check on first mount ─────────────────────────────────
   useEffect(() => {
@@ -797,7 +797,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
 
   // ── React to wake word detected by the shared useVoice instance ─────────
   // We no longer run a separate useWakeWord here to avoid double-recognition.
-  // useVoice in useJarvis already detects wake words and calls sendCommand.
+  // useVoice in useCypher already detects wake words and calls sendCommand.
   // This effect just handles the UI pop-up response.
   const prevWakeWordRef = useRef(false);
   useEffect(() => {
@@ -808,7 +808,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
         setVisible(true);
         setPulseKey(k => k + 1);
         // Only greet when the wake word was spoken alone (no inline command).
-        // If the user said "Hello JARVIS open Chrome", the command is already
+        // If the user said "Hello CYPHER open Chrome", the command is already
         // being processed — skip the greeting to avoid the double-response.
         if (!wakeWordHasCommand) {
           const utterance = new SpeechSynthesisUtterance('Hello sir, what can I do for you?');
@@ -1054,7 +1054,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
   ) : null;
 
   const clipboardAction = (path, body) => {
-    fetch(`${SERVER}/api/jarvis/clipboard/${path}`, {
+    fetch(`${SERVER}/api/cypher/clipboard/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body || {}),
@@ -1190,7 +1190,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
     }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
         <span style={{ fontFamily: 'var(--font-hud)', fontSize: '15px', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--cyan)' }}>
-          📊 JARVIS STATUS
+          📊 CYPHER STATUS
         </span>
         <span onClick={() => setStatusPanel(null)} style={{ cursor: 'pointer', color: 'rgba(var(--halo-rgb),0.5)', fontSize: '18px', lineHeight: 1 }}>✕</span>
       </div>
@@ -1235,7 +1235,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
   const SleepOverlay = sleepMode ? (
     <div
       onClick={() => setSleepMode(false)}
-      title='Say "Hello JARVIS" or click to wake'
+      title='Say "Hello CYPHER" or click to wake'
       style={{
         position: 'fixed', bottom: 20, right: 20, zIndex: 9068,
         display: 'flex', alignItems: 'center', gap: 9, padding: '9px 16px',
@@ -1246,7 +1246,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
       }}>
       <span style={{ fontSize: 14 }}>😴</span>
       <span style={{ fontFamily: 'var(--font-hud)', fontSize: '10px', letterSpacing: '0.15em', color: 'rgba(var(--slate-rgb),0.8)' }}>
-        JARVIS SLEEPING
+        CYPHER SLEEPING
       </span>
     </div>
   ) : null;
@@ -1366,7 +1366,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
             transition: 'all 0.3s ease',
             userSelect: 'none',
           }}
-          title={micBlocked ? 'Microphone blocked! Click to open — allow mic in browser settings.' : 'Say "JARVIS" or click to open'}
+          title={micBlocked ? 'Microphone blocked! Click to open — allow mic in browser settings.' : 'Say "CYPHER" or click to open'}
         >
           <div style={{ position: 'relative', width: 10, height: 10 }}>
             <div style={{
@@ -1377,7 +1377,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
             }} />
           </div>
           <span style={{ fontFamily: 'var(--font-hud)', fontSize: '10px', color: micBlocked ? 'rgba(var(--gold-rgb),0.8)' : 'rgba(var(--cyan-rgb),0.8)', letterSpacing: '0.15em' }}>
-            J.A.R.V.I.S
+            C.Y.P.H.E.R
           </span>
           {micBlocked && (
             <MicOff size={10} style={{ color: 'rgba(var(--gold-rgb),0.7)' }} />
@@ -1429,7 +1429,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
             animation: arcState !== 'idle' ? 'miniPulse 1.5s ease-in-out infinite' : 'none',
           }} />
           <span style={{ fontFamily: 'var(--font-hud)', fontSize: '10px', color: 'var(--cyan)', letterSpacing: '0.2em' }}>
-            J.A.R.V.I.S
+            C.Y.P.H.E.R
           </span>
         </div>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -1464,8 +1464,8 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
         ))}
       </div>
 
-      {/* Last JARVIS message preview */}
-      {lastJarvisMsg && (
+      {/* Last CYPHER message preview */}
+      {lastCypherMsg && (
         <div style={{
           margin: '0 14px',
           padding: '8px 10px',
@@ -1481,8 +1481,8 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
           overflowY: 'auto',
           wordBreak: 'break-word',
         }}>
-          {String(lastJarvisMsg.content || '').substring(0, 200)}
-          {(lastJarvisMsg.content || '').length > 200 ? '…' : ''}
+          {String(lastCypherMsg.content || '').substring(0, 200)}
+          {(lastCypherMsg.content || '').length > 200 ? '…' : ''}
         </div>
       )}
 
@@ -1492,7 +1492,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(); } }}
-          placeholder="Ask JARVIS..."
+          placeholder="Ask CYPHER..."
           style={{
             flex: 1, background: 'rgba(var(--cyan-rgb),0.05)',
             border: '1px solid rgba(var(--cyan-rgb),0.3)', borderRadius: '8px',
@@ -1524,7 +1524,7 @@ const MiniHUD = ({ onExpand, locked = false, onReauth, rescanning = false }) => 
 
       {/* Wake word indicator */}
       <div style={{ padding: '4px 14px 8px', fontFamily: 'var(--font-hud)', fontSize: '7px', color: 'rgba(var(--cyan-rgb),0.3)', letterSpacing: '0.1em' }}>
-        Say "JARVIS close" to minimize · Wake word resumes on close
+        Say "CYPHER close" to minimize · Wake word resumes on close
       </div>
     </div>
     </>

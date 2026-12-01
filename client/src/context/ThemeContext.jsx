@@ -6,7 +6,7 @@ const ThemeContext = createContext(null);
 /**
  * Mounted in main.jsx — above App — so the theme is available on every
  * screen including boot, voice auth and enrollment, which all render
- * outside JarvisProvider.
+ * outside CypherProvider.
  */
 export const ThemeProvider = ({ children }) => {
   const theme = useTheme();

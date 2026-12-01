@@ -83,15 +83,15 @@ const ToastNotification = ({ toast, onDone, duration = 3500 }) => {
   return (
     <>
       <style>{`
-        @keyframes jarvis-toast-in {
+        @keyframes cypher-toast-in {
           from { opacity: 0; transform: translateX(110%); }
           to   { opacity: 1; transform: translateX(0); }
         }
-        @keyframes jarvis-toast-out {
+        @keyframes cypher-toast-out {
           from { opacity: 1; transform: translateX(0); }
           to   { opacity: 0; transform: translateX(110%); }
         }
-        .jarvis-toast-bar {
+        .cypher-toast-bar {
           position: fixed;
           bottom: 90px;          /* sits just above the MiniHUD pill */
           right: 20px;
@@ -100,19 +100,19 @@ const ToastNotification = ({ toast, onDone, duration = 3500 }) => {
           max-width: 320px;
           pointer-events: none;  /* never blocks clicks */
         }
-        .jarvis-toast-bar.entering {
-          animation: jarvis-toast-in 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards;
+        .cypher-toast-bar.entering {
+          animation: cypher-toast-in 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards;
         }
-        .jarvis-toast-bar.visible {
+        .cypher-toast-bar.visible {
           opacity: 1;
           transform: translateX(0);
         }
-        .jarvis-toast-bar.leaving {
-          animation: jarvis-toast-out 0.35s ease-in forwards;
+        .cypher-toast-bar.leaving {
+          animation: cypher-toast-out 0.35s ease-in forwards;
         }
       `}</style>
 
-      <div className={`jarvis-toast-bar ${phase}`} style={{ pointerEvents: toast?.copyable ? 'auto' : 'none' }}>
+      <div className={`cypher-toast-bar ${phase}`} style={{ pointerEvents: toast?.copyable ? 'auto' : 'none' }}>
         <div
           style={{
             background: 'linear-gradient(135deg, rgba(var(--surface-1-rgb),0.97), rgba(var(--surface-1-rgb),0.98))',

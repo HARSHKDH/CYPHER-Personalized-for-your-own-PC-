@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-J.A.R.V.I.S. Single Sample Enrollment — enroll_sample.py
+C.Y.P.H.E.R. Single Sample Enrollment — enroll_sample.py
 Computes a 256-dim voice embedding for a single browser-recorded WAV file.
 Used by the new browser-based enrollment flow.
 

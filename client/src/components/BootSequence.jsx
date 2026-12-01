@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import ArcReactor from './ArcReactor';
 
 const BOOT_LINES = [
-  { text: 'Initializing J.A.R.V.I.S. v5.0...', delay: 300 },
+  { text: 'Initializing C.Y.P.H.E.R. v5.0...', delay: 300 },
   { text: 'Loading neural cores: ████████████ 100%', delay: 700 },
   { text: 'MongoDB connection: ESTABLISHED', delay: 1100 },
   { text: 'Claude Sonnet API: ONLINE', delay: 1450 },

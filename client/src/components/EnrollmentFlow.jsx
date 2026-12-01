@@ -3,7 +3,7 @@ import ScanLine from './ScanLine';
 
 // ─────────────────────────────────────────────────────────────────────────────
 const PHRASES = [
-  { text: 'JARVIS, all systems online',    hint: 'Speak clearly, normal pace' },
+  { text: 'CYPHER, all systems online',    hint: 'Speak clearly, normal pace' },
   { text: 'Activate security protocols',   hint: 'Slightly louder than normal' },
   { text: 'Authorization confirmed, sir',  hint: 'Keep the same tone as before' },
 ];
@@ -779,7 +779,7 @@ const EnrollmentFlow = ({ enrollmentStep, setEnrollmentStep, enrollSample, final
         {/* Header */}
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontFamily: 'var(--font-hud)', fontSize: '8px', letterSpacing: '0.4em', color: 'var(--text-muted)', marginBottom: '6px' }}>
-            STARK INDUSTRIES · JARVIS v5.0
+            STARK INDUSTRIES · CYPHER v5.0
           </div>
           <div style={{ fontFamily: 'var(--font-hud)', fontSize: '13px', fontWeight: '700', letterSpacing: '0.2em', color: stage === 'done' ? 'var(--green)' : 'var(--cyan)', textShadow: '0 0 12px currentColor' }}>
             {stage === 'done' ? '✓ ENROLLMENT COMPLETE' : stage === 'face' ? 'FACE BIOMETRIC SETUP' : 'VOICE ENROLLMENT'}

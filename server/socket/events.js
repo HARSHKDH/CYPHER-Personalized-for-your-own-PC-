@@ -23,27 +23,27 @@ const DANGEROUS_ACTIONS = new Set(['delete_file']); // require double-confirm
 
 // Local actions handled entirely in Node (no Flask) — drive overlay panels / modes.
 const LOCAL_ACTIONS = new Set([
-  'jarvis_help', 'jarvis_status', 'stop_listening', 'start_listening',
+  'cypher_help', 'cypher_status', 'stop_listening', 'start_listening',
   'sleep_mode', 'wake_mode', 'what_did_i_say', 'repeat_response', 'do_again',
 ]);
 
 // Per-session conversation memory (in-memory only, not persisted).
-const jarvisMemory = {};
+const cypherMemory = {};
 const getMemory = (sessionId) => {
-  if (!jarvisMemory[sessionId]) {
-    jarvisMemory[sessionId] = {
+  if (!cypherMemory[sessionId]) {
+    cypherMemory[sessionId] = {
       lastCommand: '', lastResponse: '', lastAction: '', lastTarget: '',
       lastActionParams: {}, history: [],
     };
   }
-  return jarvisMemory[sessionId];
+  return cypherMemory[sessionId];
 };
 
-// Rotating "action complete" acknowledgements so JARVIS doesn't feel repetitive.
+// Rotating "action complete" acknowledgements so CYPHER doesn't feel repetitive.
 const DONE_PHRASES = ['Done, sir.', 'All set.', 'Got it.', 'Consider it done.', 'Right away, sir.'];
 const randomDone = () => DONE_PHRASES[Math.floor(Math.random() * DONE_PHRASES.length)];
 
-// Time-of-day greeting used when JARVIS wakes.
+// Time-of-day greeting used when CYPHER wakes.
 const timeGreeting = () => {
   const h = new Date().getHours();
   if (h >= 5 && h < 12) return 'Good morning, Harsh. How can I help?';
@@ -62,14 +62,14 @@ const pingFlask = () => new Promise((resolve) => {
   req.on('timeout', () => { req.destroy(); resolve(false); });
 });
 
-// Collect real-time service health for the JARVIS status panel.
+// Collect real-time service health for the CYPHER status panel.
 const gatherStatus = async () => {
   const flaskOnline = await pingFlask();
   let mongoOnline = false;
   try { mongoOnline = require('mongoose').connection.readyState === 1; } catch (_) { /* ignore */ }
   const geminiReady = !!(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
   return [
-    { name: 'JARVIS Core', state: 'online' },
+    { name: 'CYPHER Core', state: 'online' },
     { name: 'Flask Server (port 5001)', state: flaskOnline ? 'online' : 'offline' },
     { name: 'Gemini AI', state: geminiReady ? 'online' : 'offline' },
     { name: 'Wake Word', state: 'online' },
@@ -93,11 +93,11 @@ const registerSocketEvents = (io) => {
     // ── USER:COMMAND ─────────────────────────────────────────────
     socket.on('user:command', async ({ message, sessionId, expertId }) => {
       if (!message || !sessionId) {
-        socket.emit('jarvis:error', { message: 'Invalid command payload' });
+        socket.emit('cypher:error', { message: 'Invalid command payload' });
         return;
       }
       console.log(`[Socket] Command from ${sessionId}: "${message}" [Expert: ${expertId}]`);
-      socket.emit('jarvis:thinking', { sessionId });
+      socket.emit('cypher:thinking', { sessionId });
 
       try {
         await Session.findOneAndUpdate(
@@ -111,11 +111,11 @@ const registerSocketEvents = (io) => {
       try {
         brainResult = await processCommand(
           message, sessionId, expertId || 'jarvis',
-          () => socket.emit('jarvis:searching', { sessionId })
+          () => socket.emit('cypher:searching', { sessionId })
         );
       } catch (err) {
         console.error('[Socket] Brain error:', err.message);
-        socket.emit('jarvis:response', {
+        socket.emit('cypher:response', {
           speak: "I'm having trouble connecting to my neural cores, sir. Please try again.",
           display: `**System Error**\n\n${err.message}\n\nPlease ensure your GEMINI_API_KEY is set correctly in server/.env.`,
           action: 'answer', success: false, sessionId,
@@ -126,7 +126,7 @@ const registerSocketEvents = (io) => {
 
       // ── Delete requires confirmation — never execute silently ──
       if (brainResult.action && DANGEROUS_ACTIONS.has(brainResult.action)) {
-        socket.emit('jarvis:confirm_delete', {
+        socket.emit('cypher:confirm_delete', {
           target: brainResult.target,
           speak: `Sir, I am about to permanently delete "${brainResult.target}". Please confirm.`,
           display: `⚠️ **Delete Confirmation Required**\n\nAbout to permanently delete:\n\n\`${brainResult.target}\`\n\nThis **cannot be undone**.`,
@@ -145,7 +145,7 @@ const registerSocketEvents = (io) => {
           confirmSpeak: spec.confirmSpeak,
           rawCommand: message,
         });
-        socket.emit('jarvis:confirm_action', {
+        socket.emit('cypher:confirm_action', {
           pendingAction: spec.action,
           label: spec.label,
           confirmLabel: spec.confirmLabel,
@@ -161,7 +161,7 @@ const registerSocketEvents = (io) => {
       if (brainResult.action === 'confirm') {
         const pending = pendingActions.get(sessionId);
         if (!pending) {
-          socket.emit('jarvis:response', {
+          socket.emit('cypher:response', {
             speak: 'There is nothing to confirm, sir.', display: 'Nothing to confirm.',
             action: 'answer', success: true, sessionId, expertId: expertId || 'jarvis',
             webSearchUsed: false, commandType: 'system', timestamp: new Date().toISOString(),
@@ -169,9 +169,9 @@ const registerSocketEvents = (io) => {
           return;
         }
         pendingActions.delete(sessionId);
-        socket.emit('jarvis:executing', { action: pending.action, target: '', sessionId });
+        socket.emit('cypher:executing', { action: pending.action, target: '', sessionId });
         const result = await executeOsCommand(pending.action, pending.target || '', pending.details || {}, sessionId, pending.rawCommand || pending.action);
-        socket.emit('jarvis:response', {
+        socket.emit('cypher:response', {
           speak: result.success ? (pending.confirmSpeak || 'Done, sir.') : `That action failed, sir. ${result.message || ''}`,
           display: `**${pending.action}** ${result.success ? '✅' : '❌'}\n\n${result.message || ''}`,
           action: pending.action, target: '', success: result.success, executionResult: result,
@@ -183,8 +183,8 @@ const registerSocketEvents = (io) => {
       if (brainResult.action === 'cancel') {
         const had = pendingActions.get(sessionId);
         pendingActions.delete(sessionId);
-        socket.emit('jarvis:cancel_action', { sessionId });
-        socket.emit('jarvis:response', {
+        socket.emit('cypher:cancel_action', { sessionId });
+        socket.emit('cypher:response', {
           speak: had ? 'Cancelled, sir.' : 'Nothing to cancel, sir.',
           display: had ? '🚫 **Action cancelled**' : 'Nothing to cancel.',
           action: 'answer', success: true, sessionId, expertId: expertId || 'jarvis',
@@ -193,26 +193,26 @@ const registerSocketEvents = (io) => {
         return;
       }
 
-      // ── Local JARVIS self-commands (help / status / modes / memory) ──
+      // ── Local CYPHER self-commands (help / status / modes / memory) ──
       if (brainResult.action && LOCAL_ACTIONS.has(brainResult.action)) {
         const mem = getMemory(sessionId);
         const act = brainResult.action;
 
-        if (act === 'jarvis_help') {
-          socket.emit('jarvis:help', { sessionId });
-        } else if (act === 'jarvis_status') {
+        if (act === 'cypher_help') {
+          socket.emit('cypher:help', { sessionId });
+        } else if (act === 'cypher_status') {
           const status = await gatherStatus();
-          socket.emit('jarvis:status', { sessionId, status });
+          socket.emit('cypher:status', { sessionId, status });
         } else if (act === 'stop_listening') {
-          socket.emit('jarvis:listening', { sessionId, listening: false });
+          socket.emit('cypher:listening', { sessionId, listening: false });
         } else if (act === 'start_listening') {
-          socket.emit('jarvis:listening', { sessionId, listening: true });
+          socket.emit('cypher:listening', { sessionId, listening: true });
         } else if (act === 'sleep_mode') {
-          socket.emit('jarvis:mode', { sessionId, mode: 'sleep' });
+          socket.emit('cypher:mode', { sessionId, mode: 'sleep' });
         } else if (act === 'wake_mode') {
           brainResult.speak = timeGreeting();
           brainResult.display = `🟢 **${brainResult.speak}**`;
-          socket.emit('jarvis:mode', { sessionId, mode: 'awake' });
+          socket.emit('cypher:mode', { sessionId, mode: 'awake' });
         } else if (act === 'what_did_i_say') {
           brainResult.speak = mem.lastCommand
             ? `You said: ${mem.lastCommand}`
@@ -223,7 +223,7 @@ const registerSocketEvents = (io) => {
           brainResult.display = mem.lastResponse ? `🔁 **Repeating:**\n\n${mem.lastResponse}` : 'Nothing to repeat.';
         } else if (act === 'do_again') {
           if (mem.lastAction && (OS_ACTIONS.has(mem.lastAction) || BROWSER_ACTIONS.has(mem.lastAction))) {
-            socket.emit('jarvis:executing', { action: mem.lastAction, target: mem.lastTarget, sessionId });
+            socket.emit('cypher:executing', { action: mem.lastAction, target: mem.lastTarget, sessionId });
             const redo = await executeOsCommand(mem.lastAction, mem.lastTarget, mem.lastActionParams || {}, sessionId, message);
             brainResult.speak = redo.success ? randomDone() : 'That action failed the second time, sir.';
             brainResult.display = `🔁 **Repeated:** ${mem.lastAction} ${redo.success ? '✅' : '❌'}`;
@@ -239,7 +239,7 @@ const registerSocketEvents = (io) => {
         mem.history.push({ command: message, response: brainResult.speak || '' });
         if (mem.history.length > 5) mem.history.shift();
 
-        socket.emit('jarvis:response', {
+        socket.emit('cypher:response', {
           speak: brainResult.speak || 'Done, sir.',
           display: brainResult.display || brainResult.speak,
           action: brainResult.action, target: brainResult.target || '',
@@ -252,7 +252,7 @@ const registerSocketEvents = (io) => {
 
       let executionResult = null;
       if (brainResult.action && (OS_ACTIONS.has(brainResult.action) || BROWSER_ACTIONS.has(brainResult.action))) {
-        socket.emit('jarvis:executing', { action: brainResult.action, target: brainResult.target, sessionId });
+        socket.emit('cypher:executing', { action: brainResult.action, target: brainResult.target, sessionId });
         executionResult = await executeOsCommand(brainResult.action, brainResult.target, brainResult.details || {}, sessionId, message);
         if (executionResult) {
           if (brainResult.action === 'open_file' || brainResult.action === 'open_folder') {
@@ -294,7 +294,7 @@ const registerSocketEvents = (io) => {
           } else if (brainResult.action === 'add_app') {
             const appName = brainResult.details?.appname || brainResult.target || executionResult.appname || 'app';
             brainResult.speak = executionResult.success
-              ? `${appName} added to JARVIS app list`
+              ? `${appName} added to CYPHER app list`
               : `I couldn't add ${appName}, sir.`;
           } else if (brainResult.action === 'web_search') {
             const query = brainResult.details?.query || brainResult.target || executionResult.query || '';
@@ -472,7 +472,7 @@ const registerSocketEvents = (io) => {
         }
       }
 
-      socket.emit('jarvis:response', {
+      socket.emit('cypher:response', {
         speak: brainResult.speak || 'Command processed, sir.',
         display: brainResult.display || brainResult.speak,
         action: brainResult.action, target: brainResult.target,
@@ -501,9 +501,9 @@ const registerSocketEvents = (io) => {
     // ── USER:CONFIRM_DELETE — user clicked YES in modal ──────────
     socket.on('user:confirm_delete', async ({ target, sessionId, rawCommand }) => {
       console.log(`[Socket] Delete confirmed: ${target}`);
-      socket.emit('jarvis:executing', { action: 'delete_file', target, sessionId });
+      socket.emit('cypher:executing', { action: 'delete_file', target, sessionId });
       const result = await executeOsCommand('delete_file', target, {}, sessionId, rawCommand || `delete ${target}`);
-      socket.emit('jarvis:response', {
+      socket.emit('cypher:response', {
         speak: result.success ? `Done, sir. "${target}" has been permanently deleted.` : `Deletion failed, sir. ${result.message}`,
         display: `**Delete Operation** ${result.success ? '✅' : '❌'}\n\n\`\`\`\n${result.message}\n\`\`\``,
         action: 'delete_file', target, success: result.success, executionResult: result,
@@ -516,7 +516,7 @@ const registerSocketEvents = (io) => {
     socket.on('user:confirm_action', async ({ sessionId, expertId }) => {
       const pending = pendingActions.get(sessionId);
       if (!pending) {
-        socket.emit('jarvis:response', {
+        socket.emit('cypher:response', {
           speak: 'There is nothing to confirm, sir.', display: 'Nothing to confirm.',
           action: 'answer', success: true, sessionId, expertId: expertId || 'jarvis',
           webSearchUsed: false, commandType: 'system', timestamp: new Date().toISOString(),
@@ -525,9 +525,9 @@ const registerSocketEvents = (io) => {
       }
       pendingActions.delete(sessionId);
       console.log(`[Socket] Power action confirmed: ${pending.action}`);
-      socket.emit('jarvis:executing', { action: pending.action, target: '', sessionId });
+      socket.emit('cypher:executing', { action: pending.action, target: '', sessionId });
       const result = await executeOsCommand(pending.action, pending.target || '', pending.details || {}, sessionId, pending.rawCommand || pending.action);
-      socket.emit('jarvis:response', {
+      socket.emit('cypher:response', {
         speak: result.success ? (pending.confirmSpeak || 'Done, sir.') : `That action failed, sir. ${result.message || ''}`,
         display: `**${pending.action}** ${result.success ? '✅' : '❌'}\n\n${result.message || ''}`,
         action: pending.action, target: '', success: result.success, executionResult: result,
@@ -546,12 +546,12 @@ const registerSocketEvents = (io) => {
     // ── USER:PAGE_SCAN — browser sends visible page text ─────────
     socket.on('user:page_scan', async ({ pageText, url, instruction, sessionId, expertId }) => {
       console.log(`[Socket] Page scan from: ${url}`);
-      socket.emit('jarvis:thinking', { sessionId });
+      socket.emit('cypher:thinking', { sessionId });
       const truncated = (pageText || '').substring(0, 6000);
       const cmd = `[PAGE SCAN]\nURL: ${url || 'unknown'}\nTask: ${instruction || 'Summarize this page'}\n\n--- CONTENT ---\n${truncated}\n--- END ---`;
       try {
-        const br = await processCommand(cmd, sessionId, expertId || 'jarvis', () => socket.emit('jarvis:searching', { sessionId }));
-        socket.emit('jarvis:response', {
+        const br = await processCommand(cmd, sessionId, expertId || 'jarvis', () => socket.emit('cypher:searching', { sessionId }));
+        socket.emit('cypher:response', {
           speak: br.speak || 'Page analyzed, sir.',
           display: br.display || br.speak,
           action: 'answer', success: true, sessionId,
@@ -559,7 +559,7 @@ const registerSocketEvents = (io) => {
           commandType: 'chat', timestamp: new Date().toISOString(),
         });
       } catch (err) {
-        socket.emit('jarvis:response', {
+        socket.emit('cypher:response', {
           speak: 'Page scan failed, sir.',
           display: `**Page Scan Error**\n\n${err.message}`,
           action: 'answer', success: false, sessionId,
@@ -573,7 +573,7 @@ const registerSocketEvents = (io) => {
     socket.on('user:expert_switch', async ({ sessionId, expertId }) => {
       try {
         await Session.findOneAndUpdate({ sessionId }, { $set: { expertId, lastSeen: new Date() } }, { upsert: true });
-        socket.emit('jarvis:expert_switched', { expertId, sessionId });
+        socket.emit('cypher:expert_switched', { expertId, sessionId });
       } catch (err) { console.error('[Socket] Expert switch error:', err.message); }
     });
 
@@ -581,9 +581,9 @@ const registerSocketEvents = (io) => {
     socket.on('user:get_history', async ({ sessionId, limit, skip }) => {
       try {
         const history = await getHistory(sessionId, limit || 50, skip || 0);
-        socket.emit('jarvis:history', history);
+        socket.emit('cypher:history', history);
       } catch (err) {
-        socket.emit('jarvis:error', { message: 'Failed to load history' });
+        socket.emit('cypher:error', { message: 'Failed to load history' });
       }
     });
 

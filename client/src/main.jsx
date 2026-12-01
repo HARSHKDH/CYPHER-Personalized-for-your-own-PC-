@@ -1,3 +1,4 @@
+import './utils/migrateStorage'; // must run first: copies pre-rename settings to the new keys
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';

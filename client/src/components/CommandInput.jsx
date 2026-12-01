@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Mic, MicOff, Send, Square } from 'lucide-react';
-import { useJarvisContext } from '../context/JarvisContext';
+import { useCypherContext } from '../context/CypherContext';
 import { cleanTranscript } from '../utils/commandParser';
 
 const CommandInput = () => {
@@ -18,7 +18,7 @@ const CommandInput = () => {
     stopSpeaking,
     getPreviousCommand,
     getNextCommand,
-  } = useJarvisContext();
+  } = useCypherContext();
 
   const [inputValue, setInputValue] = useState('');
   const inputRef = useRef(null);

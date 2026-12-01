@@ -2,7 +2,7 @@ import React from 'react';
 import { renderMarkdown } from '../utils/renderMarkdown';
 
 const EXPERT_NAMES = {
-  jarvis: 'J.A.R.V.I.S.',
+  jarvis: 'C.Y.P.H.E.R.',
   physicist: 'Dr. Feynman',
   neurosurgeon: 'Dr. Chen',
   coach: 'Coach Elite',
@@ -20,7 +20,7 @@ const formatTime = (timestamp) => {
 
 const MessageBubble = ({ message }) => {
   const isUser = message.role === 'user';
-  const expertName = EXPERT_NAMES[message.expertId] || 'J.A.R.V.I.S.';
+  const expertName = EXPERT_NAMES[message.expertId] || 'C.Y.P.H.E.R.';
 
   return (
     <div className={`message-bubble ${isUser ? 'user' : ''}`}>

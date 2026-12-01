@@ -4,8 +4,8 @@ import { applyTheme, getStoredTheme, oppositeTheme, storeTheme } from '../utils/
 /**
  * Owns the active theme and keeps <html data-theme> + localStorage in sync.
  *
- * Intentionally standalone rather than part of JarvisContext: the boot, auth
- * and enrollment screens render outside JarvisProvider, and the toggle has to
+ * Intentionally standalone rather than part of CypherContext: the boot, auth
+ * and enrollment screens render outside CypherProvider, and the toggle has to
  * work on all of them.
  */
 export const useTheme = () => {
