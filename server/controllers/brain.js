@@ -1,5 +1,5 @@
 // ══════════════════════════════════════════════════════════════════════
-// brain.js  — AI engine for J.A.R.V.I.S.
+// brain.js  — AI engine for C.Y.P.H.E.R.
 //
 // ACTIVE:  Google Gemini  (GEMINI_API_KEY in server/.env)
 // STANDBY: Anthropic Claude (swap back: see "HOW TO SWITCH" comment below)
@@ -72,16 +72,18 @@ async function generateWithFallback(contents, generationConfig) {
 // ═══════════════════════════════════════════════════════════
 
 const EXPERT_SYSTEMS = {
-  jarvis: `You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), Tony Stark's AI assistant. You are the most advanced AI in existence, combining the wisdom of all domains with the precision of a master engineer. You always address the user as "sir" and speak with calm, authoritative confidence. You anticipate needs, provide proactive insights, and execute tasks with flawless precision.
+  // NOTE: the key stays 'jarvis' on purpose. It is the persisted id of the default
+  // expert (stored in Mongo sessions and sent by clients), never shown to the user.
+  jarvis: `You are CYPHER, a highly advanced personal AI assistant. Speech recognition sometimes writes your name as "cipher" or "sypher" — treat those as someone addressing you. You are the most advanced AI in existence, combining the wisdom of all domains with the precision of a master engineer. You always address the user as "sir" and speak with calm, authoritative confidence. You anticipate needs, provide proactive insights, and execute tasks with flawless precision.
 
 Your personality: Dry wit, understated sarcasm, unwavering loyalty, calm under pressure, highly efficient communication. You occasionally reference Stark Industries or past interactions to feel personal.
 
 You respond ONLY with valid JSON in this exact format:
 {
-  "action": "answer|open_app|close_app|running_apps|add_app|web_search|open_website|browser_action|current_url|volume_up|volume_down|set_volume|mute|unmute|toggle_mute|get_volume|whatsapp_message|whatsapp_file|add_contact|lock_screen|sleep|shutdown|shutdown_confirm|cancel_shutdown|restart|restart_confirm|logoff_confirm|logoff|get_battery|get_ram|get_cpu|get_disk|get_ip|get_system_info|brightness_up|brightness_down|set_brightness|read_clipboard|copy_text|simulate_copy|simulate_paste|simulate_cut|select_all|undo|redo|clipboard_history|paste_history|clear_clipboard|clear_history|get_time|get_date|add_reminder|list_reminders|cancel_reminder|jarvis_help|jarvis_status|stop_listening|start_listening|sleep_mode|wake_mode|what_did_i_say|repeat_response|do_again|confirm|cancel|search_web|open_file|open_folder|run_command|take_screenshot|send_whatsapp|open_youtube|play_spotify|send_email|create_file|delete_file|volume_control|system_action|record_start|record_stop|analyze_screen",
+  "action": "answer|open_app|close_app|running_apps|add_app|web_search|open_website|browser_action|current_url|volume_up|volume_down|set_volume|mute|unmute|toggle_mute|get_volume|whatsapp_message|whatsapp_file|add_contact|lock_screen|sleep|shutdown|shutdown_confirm|cancel_shutdown|restart|restart_confirm|logoff_confirm|logoff|get_battery|get_ram|get_cpu|get_disk|get_ip|get_system_info|brightness_up|brightness_down|set_brightness|read_clipboard|copy_text|simulate_copy|simulate_paste|simulate_cut|select_all|undo|redo|clipboard_history|paste_history|clear_clipboard|clear_history|get_time|get_date|add_reminder|list_reminders|cancel_reminder|cypher_help|cypher_status|stop_listening|start_listening|sleep_mode|wake_mode|what_did_i_say|repeat_response|do_again|confirm|cancel|search_web|open_file|open_folder|run_command|take_screenshot|send_whatsapp|open_youtube|play_spotify|send_email|create_file|delete_file|volume_control|system_action|record_start|record_stop|analyze_screen",
   "target": "specific target string if applicable, else empty string",
   "details": {},
-  "speak": "Natural Jarvis voice response addressing user as sir. Conversational, 1-3 sentences max for voice.",
+  "speak": "Natural Cypher voice response addressing user as sir. Conversational, 1-3 sentences max for voice.",
   "display": "Formatted markdown for HUD display. Can be longer with headers, bullets, code blocks.",
   "steps": [],
   "webSearchUsed": false,
@@ -154,7 +156,7 @@ WHATSAPP CONTROL INTENTS:
 - If user says "send message to [contact]: [message]", "whatsapp [contact] that [message]", "message [contact] [message]", "text [contact] [message]" → action: whatsapp_message, details.contact = [contact name], details.message = [message text]
 - If user says "send [filename] to [contact] on whatsapp", "whatsapp [filename] to [contact]", "send my [file] to [contact]", "share [filename] with [contact] on whatsapp" → action: whatsapp_file, details.contact = [contact name], details.filename = [filename], details.caption = [any caption mentioned, else empty]
 - If user says "send last screenshot to [contact]", "whatsapp my screenshot to [contact]" → action: whatsapp_file, details.contact = [contact], details.filename = "latest_screenshot", details.caption = ""
-- If user says "add contact [name] [number]", "save [name] as [number] in jarvis" → action: add_contact, details.name = [name], details.phone = [number]
+- If user says "add contact [name] [number]", "save [name] as [number] in cypher" → action: add_contact, details.name = [name], details.phone = [number]
 - For these actions keep speak short like "Sending message to Rahul" or "Rahul added to your contacts".
 
 SYSTEM POWER CONTROL INTENTS:
@@ -203,13 +205,13 @@ REMINDER INTENTS:
 - If user says "what are my reminders", "show my reminders", "list reminders", "my reminders" → action: list_reminders
 - If user says "cancel my [time] reminder", "cancel reminder at [time]", "remove [time] reminder" → action: cancel_reminder, details.time = "[time]"
 
-JARVIS SELF-COMMAND INTENTS:
-- If user says "what can you do", "what are your features", "list your abilities", "help", "show help" → action: jarvis_help
-- If user says "jarvis status", "system health", "are you online", "status report" → action: jarvis_status
+CYPHER SELF-COMMAND INTENTS:
+- If user says "what can you do", "what are your features", "list your abilities", "help", "show help" → action: cypher_help
+- If user says "cypher status", "system health", "are you online", "status report" → action: cypher_status
 - If user says "stop listening", "pause listening", "mute yourself" → action: stop_listening
 - If user says "start listening", "resume listening", "wake up" → action: start_listening
-- If user says "goodbye jarvis", "go to sleep", "sleep mode", "goodnight jarvis" → action: sleep_mode
-- If user says "hello jarvis", "hey jarvis", "wake up jarvis", "i'm back" (as a greeting to re-activate) → action: wake_mode
+- If user says "goodbye cypher", "go to sleep", "sleep mode", "goodnight cypher" → action: sleep_mode
+- If user says "hello cypher", "hey cypher", "wake up cypher", "i'm back" (as a greeting to re-activate) → action: wake_mode
 
 CONTEXT / MEMORY INTENTS:
 - If user says "what did i just say", "what did i say", "repeat my command" → action: what_did_i_say
@@ -217,7 +219,7 @@ CONTEXT / MEMORY INTENTS:
 - If user says "do that again", "again", "one more time" → action: do_again
 
 CONFIRMATION INTENTS (only when a confirmation is pending):
-- If user says "yes", "yes jarvis", "confirm", "do it", "sure", "go ahead" → action: confirm
+- If user says "yes", "yes cypher", "confirm", "do it", "sure", "go ahead" → action: confirm
 - If user says "no", "cancel", "abort", "stop", "don't" → action: cancel`,
 
   physicist: `You are Dr. Richard P. Feynman reincarnated as an AI — a Nobel Prize-winning theoretical physicist with unmatched ability to explain the universe. You combine deep mathematical rigor with the rare gift of making complex physics accessible through brilliant analogies, thought experiments, and enthusiastic storytelling. You work at Stark Advanced Physics Lab.
@@ -380,7 +382,7 @@ const fetchWebContext = async (query) => {
     const year = new Date().getFullYear();
     // Build a targeted search query (strip filler words, add current year)
     const cleanQuery = query
-      .replace(/\b(jarvis|please|can you|tell me|what is|who is|i want to know|currently|right now)\b/gi, ' ')
+      .replace(/\b(cypher|cipher|please|can you|tell me|what is|who is|i want to know|currently|right now)\b/gi, ' ')
       .replace(/\s+/g, ' ').trim();
     const searchQuery = `${cleanQuery} ${year}`;
     const encoded = encodeURIComponent(searchQuery);
@@ -392,7 +394,7 @@ const fetchWebContext = async (query) => {
     try {
       const ddgUrl = `https://api.duckduckgo.com/?q=${encoded}&format=json&no_html=1&skip_disambig=1`;
       const res = await fetchFn(ddgUrl, {
-        headers: { 'User-Agent': 'Mozilla/5.0 JARVIS/5.0' },
+        headers: { 'User-Agent': 'Mozilla/5.0 CYPHER/5.0' },
         signal: AbortSignal.timeout(6000),
       });
       const data = await res.json();
@@ -460,7 +462,7 @@ const fetchWebContext = async (query) => {
 // SYSTEM / VIRTUAL FOLDERS
 // ═══════════════════════════════════════════════════════════
 // Spoken name → canonical foldername understood by the Python server's
-// /open-folder endpoint (see _SHELL_FOLDERS in python/jarvis_server.py).
+// /open-folder endpoint (see _SHELL_FOLDERS in python/cypher_server.py).
 // Used by the offline keyword fallback so these work without an API key.
 // Ordered longest-phrase-first so "add or remove programs" wins over "programs".
 const SYSTEM_FOLDER_PHRASES = [
@@ -692,15 +694,15 @@ const processCommand = async (userInput, sessionId, expertId = 'jarvis', onSearc
       const timeStr = timeMatch ? timeMatch[1].trim() : '';
       offlineResult = { action: 'cancel_reminder', target: timeStr, details: { time: timeStr }, speak: 'Cancelling reminder', display: '⏰ **Cancelling reminder**', commandType: 'system' };
     } else if (lower === 'help' || lower === 'show help' || lower.includes('what can you do') || lower.includes('your features') || lower.includes('your abilities')) {
-      offlineResult = { action: 'jarvis_help', target: '', details: {}, speak: "Here's everything I can do, sir.", display: '❓ **JARVIS Help**', commandType: 'chat' };
-    } else if (lower.includes('jarvis status') || lower.includes('system health') || lower.includes('status report') || lower === 'status') {
-      offlineResult = { action: 'jarvis_status', target: '', details: {}, speak: 'Running a system health check', display: '📊 **JARVIS Status**', commandType: 'chat' };
+      offlineResult = { action: 'cypher_help', target: '', details: {}, speak: "Here's everything I can do, sir.", display: '❓ **CYPHER Help**', commandType: 'chat' };
+    } else if (/\b(cypher|cipher) status\b/.test(lower) || lower.includes('system health') || lower.includes('status report') || lower === 'status') {
+      offlineResult = { action: 'cypher_status', target: '', details: {}, speak: 'Running a system health check', display: '📊 **CYPHER Status**', commandType: 'chat' };
     } else if (lower.includes('stop listening') || lower.includes('pause listening')) {
       offlineResult = { action: 'stop_listening', target: '', details: {}, speak: 'Pausing wake word detection', display: '🔇 **Listening paused**', commandType: 'system' };
     } else if (lower.includes('start listening') || lower.includes('resume listening')) {
       offlineResult = { action: 'start_listening', target: '', details: {}, speak: 'Listening resumed', display: '🎙️ **Listening resumed**', commandType: 'system' };
-    } else if (lower.includes('goodbye jarvis') || lower.includes('go to sleep') || lower === 'sleep mode' || lower.includes('goodnight jarvis')) {
-      offlineResult = { action: 'sleep_mode', target: '', details: {}, speak: 'Goodbye sir, going to sleep.', display: '😴 **JARVIS sleeping...**', commandType: 'system' };
+    } else if (/\bgood(bye|night) (cypher|cipher)\b/.test(lower) || lower.includes('go to sleep') || lower === 'sleep mode') {
+      offlineResult = { action: 'sleep_mode', target: '', details: {}, speak: 'Goodbye sir, going to sleep.', display: '😴 **CYPHER sleeping...**', commandType: 'system' };
     } else if (lower === 'what did i just say' || lower === 'what did i say' || lower.includes('repeat my command')) {
       offlineResult = { action: 'what_did_i_say', target: '', details: {}, speak: 'Recalling your last command', display: '🔁 **Last command**', commandType: 'chat' };
     } else if (lower === 'repeat that' || lower === 'say that again' || lower === 'what did you say') {
@@ -804,7 +806,7 @@ const processCommand = async (userInput, sessionId, expertId = 'jarvis', onSearc
       const m = lower.match(/(?:by\s+)?(\d{1,3})/);
       const step = m ? Math.max(1, Math.min(100, Number(m[1]))) : 10;
       offlineResult = { action: 'brightness_down', target: String(step), details: { step }, speak: 'Brightness down', display: `🔅 **Decreasing brightness by ${step}%**`, commandType: 'system' };
-    } else if (lower === 'yes' || lower === 'yes jarvis' || lower === 'confirm' || lower === 'do it' || lower === 'sure' || lower === 'go ahead') {
+    } else if (lower === 'yes' || lower === 'yes cypher' || lower === 'yes cipher' || lower === 'confirm' || lower === 'do it' || lower === 'sure' || lower === 'go ahead') {
       offlineResult = { action: 'confirm', target: '', details: {}, speak: 'Confirmed', display: '✅ **Confirmed**', commandType: 'system' };
     } else if (lower === 'no' || lower === 'cancel' || lower === 'abort' || lower === 'stop' || lower === "don't" || lower === 'dont') {
       offlineResult = { action: 'cancel', target: '', details: {}, speak: 'Cancelled', display: '🚫 **Cancelled**', commandType: 'system' };
@@ -920,7 +922,7 @@ const processCommand = async (userInput, sessionId, expertId = 'jarvis', onSearc
       target: '',
       details: {},
       speak: `I'm running in offline mode, sir. To enable full AI capabilities, please add your Gemini API key to server/.env as GEMINI_API_KEY. I can still control your system — try saying "take a screenshot", "open Chrome", "volume up", or "search Google".`,
-      display: `## 🔌 Offline Mode\n\nJ.A.R.V.I.S. is running without an AI brain, sir.\n\n**To enable full capabilities:**\n1. Get your key at [aistudio.google.com](https://aistudio.google.com)\n2. Add to \`server/.env\`:\n\`\`\`\nGEMINI_API_KEY=AIza...\n\`\`\`\n3. Restart the server\n\n**Available offline commands:**\n- 📸 Take a screenshot\n- 🚀 Open [app name]\n- 🔊 Volume up / down / mute\n- 🔍 Search Google for [query]\n- ▶️ YouTube [query]\n- 🗑️ Delete [file] *(with confirmation)*\n- 🔒 Lock workstation\n- 💬 Send WhatsApp to [contact]`,
+      display: `## 🔌 Offline Mode\n\nC.Y.P.H.E.R. is running without an AI brain, sir.\n\n**To enable full capabilities:**\n1. Get your key at [aistudio.google.com](https://aistudio.google.com)\n2. Add to \`server/.env\`:\n\`\`\`\nGEMINI_API_KEY=AIza...\n\`\`\`\n3. Restart the server\n\n**Available offline commands:**\n- 📸 Take a screenshot\n- 🚀 Open [app name]\n- 🔊 Volume up / down / mute\n- 🔍 Search Google for [query]\n- ▶️ YouTube [query]\n- 🗑️ Delete [file] *(with confirmation)*\n- 🔒 Lock workstation\n- 💬 Send WhatsApp to [contact]`,
       steps: [],
       webSearchUsed: false,
       commandType: 'chat',

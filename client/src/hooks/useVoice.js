@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-// Longest phrases FIRST so we strip the most specific match
-const WAKE_WORDS = ['hello jarvis', 'hey jarvis', 'ok jarvis', 'jarvis', 'computer'];
+import { hasWakeWord, stripLeadingWakeWord } from '../utils/wakeWords';
 
 // Preferred voices in order of preference
 const PREFERRED_VOICES = [
@@ -119,9 +118,7 @@ export const useVoice = () => {
       if (lastResult.isFinal) {
         if (!activeListenRef.current) {
           // ── Wake word detection mode ──────────────────────────────────────────
-          const containsWakeWord = WAKE_WORDS.some(w =>
-            allTranscripts.some(t => t.includes(w))
-          );
+          const containsWakeWord = allTranscripts.some(hasWakeWord);
 
           if (containsWakeWord) {
             console.log('[Voice] Wake word detected:', primaryText);
@@ -129,16 +126,8 @@ export const useVoice = () => {
             setTimeout(() => setWakeWordDetected(false), 2000);
 
             // Try to extract an inline command from the SAME utterance
-            // e.g. "Hello Jarvis what's the time" → "what's the time"
-            let inlineCommand = primaryText;
-            for (const wakeWord of WAKE_WORDS) {
-              const regex  = new RegExp(`^${wakeWord}[,.]?\\s*`, 'i');
-              const stripped = inlineCommand.replace(regex, '').trim();
-              if (stripped !== inlineCommand) {
-                inlineCommand = stripped;
-                break;
-              }
-            }
+            // e.g. "Hello Cypher what's the time" → "what's the time"
+            const inlineCommand = stripLeadingWakeWord(primaryText);
 
             const hasInlineCommand = inlineCommand.length > 1;
 
@@ -160,11 +149,7 @@ export const useVoice = () => {
           }
         } else {
           // ── Active listen mode: collect the command ───────────────────────────
-          let command = primaryText;
-          for (const wakeWord of WAKE_WORDS) {
-            const regex = new RegExp(`^${wakeWord}[,.]?\\s*`, 'i');
-            command = command.replace(regex, '').trim();
-          }
+          const command = stripLeadingWakeWord(primaryText);
 
           if (command && commandCallbackRef.current) {
             console.log('[Voice] Command:', command);

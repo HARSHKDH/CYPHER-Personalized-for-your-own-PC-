@@ -2,7 +2,7 @@
  * sync-profile.js
  * Run ONCE after whitelisting your IP in MongoDB Atlas.
  * Pulls your existing face profile from Atlas and saves it to local data/profile.json
- * After this, JARVIS works offline — no MongoDB needed for auth.
+ * After this, CYPHER works offline — no MongoDB needed for auth.
  *
  * Usage (from JARVIS folder):  node sync-profile.js
  */
@@ -79,7 +79,7 @@ async function sync() {
   console.log(`  Face       : ${profile.faceEnrolled ? '✅ enrolled' : '❌ not enrolled'}`);
   console.log(`  Voice      : ${profile.isEnrolled ? '✅ enrolled' : '❌ not enrolled'}`);
   console.log(`  Saved to   : ${LOCAL_PATH}`);
-  console.log('\n  JARVIS will now authenticate you without needing MongoDB. ✅\n');
+  console.log('\n  CYPHER will now authenticate you without needing MongoDB. ✅\n');
 
   await mongoose.disconnect();
 }

@@ -1,6 +1,6 @@
 /**
  * renderMarkdown.js
- * Custom lightweight markdown renderer for JARVIS chat messages
+ * Custom lightweight markdown renderer for CYPHER chat messages
  */
 
 /**

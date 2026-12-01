@@ -16,9 +16,9 @@ function clearViteCache() {
       if (existsSync(cacheDir)) {
         try {
           rmSync(cacheDir, { recursive: true, force: true });
-          console.log('[JARVIS] Vite dep-cache cleared — fresh bundle starting.');
+          console.log('[CYPHER] Vite dep-cache cleared — fresh bundle starting.');
         } catch (e) {
-          console.warn('[JARVIS] Could not clear cache (non-fatal):', e.message);
+          console.warn('[CYPHER] Could not clear cache (non-fatal):', e.message);
         }
       }
     },
@@ -29,7 +29,7 @@ function clearViteCache() {
         try {
           rmSync(cacheDir, { recursive: true, force: true });
         } catch (e) {
-          console.warn('[JARVIS] Could not clear cache (non-fatal):', e.message);
+          console.warn('[CYPHER] Could not clear cache (non-fatal):', e.message);
         }
       }
     },

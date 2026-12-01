@@ -1,5 +1,5 @@
 """
-jarvis_server.py — Persistent Python micro-server for JARVIS
+cypher_server.py — Persistent Python micro-server for CYPHER
 ============================================================
 Runs on http://localhost:5001
 
@@ -13,7 +13,7 @@ Why a persistent server?
   Screen recording needs a SINGLE long-lived process to hold the thread
   alive between start and stop calls.  Flask solves this cleanly.
 
-Start automatically:  launched by jarvis-autostart.vbs before Electron.
+Start automatically:  launched by cypher-autostart.vbs before Electron.
 """
 
 import threading
@@ -116,7 +116,7 @@ try:
     from flask import Flask, jsonify, request
     from flask_cors import CORS
 except ImportError:
-    print('[JarvisServer] flask or flask-cors not installed.')
+    print('[CypherServer] flask or flask-cors not installed.')
     print('Run: pip install flask flask-cors opencv-python mss numpy')
     sys.exit(1)
 
@@ -322,7 +322,7 @@ _SHELL_FOLDERS = {
 # Words that carry no meaning when identifying a folder.
 _FOLDER_FILLER_RE = re.compile(
     r'\b(open|opening|show|see|view|display|launch|bring|go|goto|take|me|up|'
-    r'to|the|my|a|an|please|jarvis|now|window|folder|directory|dir)\b'
+    r'to|the|my|a|an|please|cypher|cipher|now|window|folder|directory|dir)\b'
 )
 
 
@@ -372,6 +372,9 @@ def _special_folders():
         'pictures': _prefer_existing(user_root / 'Pictures', one_drive / 'Pictures'),
         'videos': _prefer_existing(user_root / 'Videos', one_drive / 'Videos'),
         'music': _prefer_existing(user_root / 'Music', one_drive / 'Music'),
+        # The data folder on disk is still named JARVIS (renaming it would orphan
+        # existing screenshots/recordings), so both spoken names point at it.
+        'cypher': user_root / 'JARVIS',
         'jarvis': user_root / 'JARVIS',
         'appdata': user_root / 'AppData',
     }
@@ -724,7 +727,7 @@ def _add_app(app_name: str, app_path: str):
     _save_apps_config(apps)
     return {
         'success': True,
-        'message': f'{canonical.title()} added to JARVIS app list',
+        'message': f'{canonical.title()} added to CYPHER app list',
         'appname': canonical,
         'path': raw_path,
     }
@@ -994,7 +997,7 @@ def _load_contacts():
     except FileNotFoundError:
         return {}
     except (json.JSONDecodeError, OSError) as err:
-        print(f'[JarvisServer] contacts.json read error: {err}')
+        print(f'[CypherServer] contacts.json read error: {err}')
     return {}
 
 
@@ -1035,7 +1038,7 @@ def _search_file_for_whatsapp(filename: str):
 
 
 def _get_latest_screenshot():
-    """Return the most recently created screenshot in the JARVIS Screenshots folder."""
+    """Return the most recently created screenshot in the CYPHER Screenshots folder."""
     user_root = _user_root()
     candidates = [
         _prefer_existing(user_root / 'JARVIS' / 'Screenshots', user_root / 'OneDrive' / 'JARVIS' / 'Screenshots'),
@@ -1768,9 +1771,9 @@ def _recording_loop():
             monitor = sct_ctx.monitors[1]
             _grab_frame_mss(sct_ctx, monitor)   # test grab
             use_mss = True
-            print('[JarvisServer] Screen capture: using mss')
+            print('[CypherServer] Screen capture: using mss')
         except Exception as e:
-            print(f'[JarvisServer] mss failed ({e}), falling back to PIL ImageGrab')
+            print(f'[CypherServer] mss failed ({e}), falling back to PIL ImageGrab')
             if sct_ctx:
                 try: sct_ctx.close()
                 except: pass
@@ -1779,9 +1782,9 @@ def _recording_loop():
     if not use_mss:
         try:
             _grab_frame_pil()   # test PIL
-            print('[JarvisServer] Screen capture: using PIL ImageGrab')
+            print('[CypherServer] Screen capture: using PIL ImageGrab')
         except Exception as e:
-            print(f'[JarvisServer] PIL ImageGrab also failed: {e}')
+            print(f'[CypherServer] PIL ImageGrab also failed: {e}')
             is_recording = False
             if video_writer:
                 video_writer.release()
@@ -1802,13 +1805,13 @@ def _recording_loop():
             consecutive_err += 1
             if consecutive_err == 1:
                 method = 'mss' if use_mss else 'PIL'
-                print(f'[JarvisServer] Capture error ({method}): {e}')
+                print(f'[CypherServer] Capture error ({method}): {e}')
                 # If mss just broke, fall back to PIL for the rest of the recording
                 if use_mss:
                     use_mss = False
-                    print('[JarvisServer] Switching to PIL ImageGrab fallback mid-recording')
+                    print('[CypherServer] Switching to PIL ImageGrab fallback mid-recording')
             if consecutive_err > 200:
-                print('[JarvisServer] Too many capture errors — stopping recording.')
+                print('[CypherServer] Too many capture errors — stopping recording.')
                 is_recording = False
                 break
             time.sleep(frame_interval)
@@ -1832,7 +1835,7 @@ def _recording_loop():
             video_writer.release()
             video_writer = None
 
-    print(f'[JarvisServer] Recording thread finished -> {current_rec_path}')
+    print(f'[CypherServer] Recording thread finished -> {current_rec_path}')
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1845,7 +1848,7 @@ CORS(app, origins=['http://localhost:5000', 'http://localhost:5173', 'http://loc
 
 @app.route('/health', methods=['GET'])
 def health():
-    return jsonify({'status': 'ok', 'service': 'jarvis-python-server', 'port': PORT})
+    return jsonify({'status': 'ok', 'service': 'cypher-python-server', 'port': PORT})
 
 
 # ── POST /open-file ─────────────────────────────────────────────────────────────
@@ -2575,7 +2578,7 @@ def record_start():
     recording_thread = threading.Thread(target=_recording_loop, daemon=True)
     recording_thread.start()
 
-    print(f'[JarvisServer] Recording started -> {filepath}')
+    print(f'[CypherServer] Recording started -> {filepath}')
     return jsonify({
         'success': True,
         'message': 'Screen recording started, sir.',
@@ -2608,11 +2611,11 @@ def record_stop():
     # Fire Windows toast notification
     threading.Thread(
         target=_notify_windows,
-        args=('JARVIS — Recording Saved', f'Saved: {saved_file}'),
+        args=('CYPHER — Recording Saved', f'Saved: {saved_file}'),
         daemon=True,
     ).start()
 
-    print(f'[JarvisServer] Recording stopped -> {saved_path}')
+    print(f'[CypherServer] Recording stopped -> {saved_path}')
     return jsonify({
         'success': True,
         'message': f'Recording saved, sir.',
@@ -2642,7 +2645,7 @@ def record_status():
 
 if __name__ == '__main__':
     print('==============================================')
-    print('  J.A.R.V.I.S. Python Server v1.0')
+    print('  C.Y.P.H.E.R. Python Server v1.0')
     print(f'  http://localhost:{PORT}')
     print('  Endpoints: /record/start  /record/stop')
     print('             /record/status  /open-file')

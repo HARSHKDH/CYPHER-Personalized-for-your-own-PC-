@@ -153,7 +153,7 @@ export const useVoiceAuth = () => {
       if (data.error) {
         // DB has an error — do NOT fail-open. Go to the auth screen based
         // on enrollment cache. The user must still verify their identity.
-        const cachedEnrolled = localStorage.getItem('jarvis_enrolled') === 'true';
+        const cachedEnrolled = localStorage.getItem('cypher_enrolled') === 'true';
         if (cachedEnrolled) {
           setErrorMessage('DB offline — using cached profile. Please authenticate.');
           if (authStatusRef.current !== 'authenticated') {
@@ -161,7 +161,7 @@ export const useVoiceAuth = () => {
           }
         } else {
           // Not enrolled at all and DB is down — can't proceed safely
-          setErrorMessage('Database offline. Cannot verify enrollment. Please restart JARVIS.');
+          setErrorMessage('Database offline. Cannot verify enrollment. Please restart CYPHER.');
           if (authStatusRef.current !== 'authenticated') {
             setAuthStatus('authenticating');
           }
@@ -175,7 +175,7 @@ export const useVoiceAuth = () => {
       // do NOT override it. Just update non-critical fields and return.
       if (authStatusRef.current === 'authenticated') {
         setIsEnrolled(true);
-        localStorage.setItem('jarvis_enrolled', 'true');
+        localStorage.setItem('cypher_enrolled', 'true');
         return;
       }
 
@@ -184,7 +184,7 @@ export const useVoiceAuth = () => {
       // may have stale data (DB reset, migration, profile data mismatch).
       // Only first-time users (no cache AND server confirms not enrolled) go to
       // enrollment. This prevents re-enrolling a user who is already enrolled.
-      const cachedEnrolled = localStorage.getItem('jarvis_enrolled') === 'true';
+      const cachedEnrolled = localStorage.getItem('cypher_enrolled') === 'true';
       const serverEnrolled = data.isEnrolled || data.faceEnrolled;
 
       if (!serverEnrolled && !cachedEnrolled) {
@@ -203,7 +203,7 @@ export const useVoiceAuth = () => {
       }
 
       // Mark enrolled in localStorage so next boot skips the enrollment screen
-      localStorage.setItem('jarvis_enrolled', 'true');
+      localStorage.setItem('cypher_enrolled', 'true');
 
       setIsEnrolled(true);
 
@@ -217,15 +217,15 @@ export const useVoiceAuth = () => {
     } catch (err) {
       // Server unreachable — do NOT fail-open. Authentication is required.
       // If the user was enrolled (cached), send them to the auth screen.
-      // If not enrolled, show an error so they know JARVIS can't start.
-      const cachedEnrolled = localStorage.getItem('jarvis_enrolled') === 'true';
+      // If not enrolled, show an error so they know CYPHER can't start.
+      const cachedEnrolled = localStorage.getItem('cypher_enrolled') === 'true';
       if (cachedEnrolled) {
-        setErrorMessage('Server unreachable. Please ensure JARVIS server is running and try again.');
+        setErrorMessage('Server unreachable. Please ensure CYPHER server is running and try again.');
         if (authStatusRef.current !== 'authenticated') {
           setAuthStatus('authenticating');
         }
       } else {
-        setErrorMessage('Server unreachable. Cannot start JARVIS. Please check the server.');
+        setErrorMessage('Server unreachable. Cannot start CYPHER. Please check the server.');
         if (authStatusRef.current !== 'authenticated') {
           setAuthStatus('authenticating');
         }
@@ -283,7 +283,7 @@ export const useVoiceAuth = () => {
     if (data.success) {
       setIsEnrolled(true);
       // Prime the cache so next boot skips enrollment screen
-      localStorage.setItem('jarvis_enrolled', 'true');
+      localStorage.setItem('cypher_enrolled', 'true');
       // Do NOT redirect here — face enrollment comes next
     }
     return data;
@@ -292,7 +292,7 @@ export const useVoiceAuth = () => {
   // ── When enrollment is fully complete (step 6), move to auth ────────────────
   useEffect(() => {
     if (enrollmentStep === 6) {
-      localStorage.setItem('jarvis_enrolled', 'true');
+      localStorage.setItem('cypher_enrolled', 'true');
       const t = setTimeout(() => setAuthStatus('authenticating'), 2500);
       return () => clearTimeout(t);
     }
@@ -356,7 +356,7 @@ export const useVoiceAuth = () => {
       const data = await res.json();
       if (data.success) {
         // Clear the cached enrollment state so next boot goes to enrollment
-        localStorage.removeItem('jarvis_enrolled');
+        localStorage.removeItem('cypher_enrolled');
         setAuthStatus('enrolling');
         setEnrollmentStep(0);
         setEnrollmentStatus('idle');

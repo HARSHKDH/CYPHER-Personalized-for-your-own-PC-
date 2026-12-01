@@ -1,9 +1,9 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 
-const WAKE_PHRASES = ['hello jarvis', 'hey jarvis', 'jarvis', 'wake up jarvis'];
+import { hasNameWakeWord } from '../utils/wakeWords';
 
 /**
- * useWakeWord — continuously listens for "Hello JARVIS" or "Hey JARVIS"
+ * useWakeWord — continuously listens for "Hello CYPHER" or "Hey CYPHER"
  * Uses the Web Speech API (works in Chrome/Edge).
  * @param {function} onWake - called when wake word detected
  * @param {boolean} enabled - whether to listen
@@ -45,7 +45,10 @@ export const useWakeWord = (onWake, enabled = true) => {
         if (!result.isFinal) continue;
         const transcript = result[0].transcript.toLowerCase().trim();
         if (transcript) setLastTranscript(transcript);
-        const detected = WAKE_PHRASES.some(phrase => transcript.includes(phrase));
+        // Also check the recogniser's alternative hypotheses: "Cypher" is often
+        // heard as "cipher", and the best guess isn't always the right one.
+        const alternatives = Array.from(result).map(a => (a.transcript || '').toLowerCase());
+        const detected = [transcript, ...alternatives].some(hasNameWakeWord);
         if (detected && enabledRef.current) {
           console.log('[WakeWord] Detected (final):', transcript);
           onWakeRef.current?.(transcript);

@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy"
   content="default-src 'self' http://localhost:5000 https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; worker-src blob:; media-src *; connect-src *;" />
-<title>JARVIS Assistant</title>
+<title>CYPHER Assistant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600&display=swap" rel="stylesheet" />
 
@@ -77,7 +77,7 @@ html, body {
 #mini:hover { border-color:rgba(0,212,255,.45); box-shadow:0 0 18px rgba(0,212,255,.2),0 4px 20px rgba(0,0,0,.5); }
 .mini-dot { width:8px; height:8px; border-radius:50%; background:#00d4ff; box-shadow:0 0 6px #00d4ff; animation:dotPulse 2s ease-in-out infinite; flex-shrink:0; -webkit-app-region:no-drag; }
 /* Auth/health status colours for the mini dot:
-   green  = authenticated AND server reachable (JARVIS working)
+   green  = authenticated AND server reachable (CYPHER working)
    red    = not authenticated OR server unreachable (not working) */
 .mini-dot.authed       { background:#34d399; box-shadow:0 0 8px #34d399; }
 .mini-dot.disconnected { background:#f87171; box-shadow:0 0 8px #f87171; animation:none; }
@@ -311,7 +311,7 @@ html, body {
 <div id="greeting">
   <div class="g-header">
     <div class="g-dot"></div>
-    <span class="g-label" id="g-label">J.A.R.V.I.S</span>
+    <span class="g-label" id="g-label">C.Y.P.H.E.R</span>
   </div>
   <div class="g-text" id="g-text"></div>
   <div class="g-tail1"></div>
@@ -321,7 +321,7 @@ html, body {
 <!-- ── MINI PILL ── -->
 <div id="mini">
   <div class="mini-dot"></div>
-  <span class="mini-label">J.A.R.V.I.S</span>
+  <span class="mini-label">C.Y.P.H.E.R</span>
   <span class="mini-mic" id="mini-mic">🎙</span>
 </div>
 
@@ -337,7 +337,7 @@ html, body {
 <div id="chat">
   <div class="chat-header">
     <div class="chat-dot"></div>
-    <span class="chat-title">J.A.R.V.I.S. ASSISTANT</span>
+    <span class="chat-title">C.Y.P.H.E.R. ASSISTANT</span>
     <button class="chat-close" id="chat-close" title="Minimise">✕</button>
   </div>
   <!-- Voice listening indicator bar -->
@@ -352,7 +352,7 @@ html, body {
     <span class="thinking-label">PROCESSING…</span>
   </div>
   <form class="chat-form" id="chat-form">
-    <input class="chat-input" id="chat-input" type="text" placeholder="Ask JARVIS anything… or speak" autocomplete="off" />
+    <input class="chat-input" id="chat-input" type="text" placeholder="Ask CYPHER anything… or speak" autocomplete="off" />
     <button type="button" class="chat-mic" id="chat-mic-btn" title="Voice input">🎙</button>
     <button type="submit" class="chat-send" title="Send">➤</button>
   </form>
@@ -371,6 +371,14 @@ const SERVER = 'http://localhost:5000';
 const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights';
 const SESSION_ID = 'electron-' + Math.random().toString(36).slice(2, 10);
 
+// Wake-word matching (same rules as client/src/utils/wakeWords.js — this page is
+// standalone so it can't import it). Whole-word matches only, so "cipher" does
+// not fire inside "decipher". Speech engines often write "cypher" as "cipher".
+const WAKE_NAME_RE  = /\b(?:(?:hello|hey|okay|ok|hi|wake up)[\s,]+)?(?:cypher|cipher|sypher|sifer)\b/i;
+const WAKE_STRIP_RE = /\b(?:(?:hello|hey|okay|ok|hi|wake up)[\s,]+)?(?:cypher|cipher|sypher|sifer)\b[,.!?]?/gi;
+const hasWake   = (s) => WAKE_NAME_RE.test(s);
+const stripWake = (s) => s.replace(WAKE_STRIP_RE, ' ').replace(/\s+/g, ' ').trim();
+
 // ═══════════════════════════════════════════════════════════════════
 // STATE
 // ═══════════════════════════════════════════════════════════════════
@@ -379,7 +387,7 @@ let socket      = null;
 let isThinking  = false;
 let isRecording = false;
 let interimDiv  = null;
-// True when the main JARVIS website tab is focused — pauses overlay WSR
+// True when the main CYPHER website tab is focused — pauses overlay WSR
 // to avoid double wake-word response.
 let hudActive   = false;
 // Auth/health status driving the mini-dot colour (green=working, red=not).
@@ -430,9 +438,9 @@ function setState(s) {
     $lockMic.style.display = '';
   }
 
-  if (window.jarvisElectron) {
+  if (window.cypherElectron) {
     const map = { scanning:'scanning', greeting:'greeting', mini:'mini', locked:'locked', rescanning:'locked', chat:'chat' };
-    window.jarvisElectron.setState(map[s] || 'mini');
+    window.cypherElectron.setState(map[s] || 'mini');
   }
 
   if (s === 'mini') updateMiniDot();
@@ -449,7 +457,7 @@ function updateMiniDot() {
   $miniDot.classList.toggle('disconnected', !working);
 }
 
-// Poll the Node server so the dot flips to red if JARVIS stops working,
+// Poll the Node server so the dot flips to red if CYPHER stops working,
 // and back to green once it's reachable again.
 async function pingServerHealth() {
   try {
@@ -468,10 +476,10 @@ setInterval(pingServerHealth, 8000);
 function showGreeting(ok, onDone) {
   const text = ok
     ? "Hello, Sir. Systems online. I'm at your service."
-    : "Identity unverified. Access to JARVIS is restricted.";
+    : "Identity unverified. Access to CYPHER is restricted.";
 
   $greet.className = ok ? 'ok' : 'fail';
-  $gLabel.textContent = ok ? 'J.A.R.V.I.S' : 'ACCESS DENIED';
+  $gLabel.textContent = ok ? 'C.Y.P.H.E.R' : 'ACCESS DENIED';
   $gText.innerHTML = '';
   // Reset animation
   $greet.style.animation = '';
@@ -533,7 +541,7 @@ function speak(text) {
 // Web Speech API fails in Electron (needs Google's internal API key).
 // Instead: AudioContext monitors mic volume → when voice detected,
 // MediaRecorder captures it → sends to /api/transcribe (Gemini) →
-// check for "hello jarvis" or other commands.
+// check for "hello cypher" or other commands.
 // ═══════════════════════════════════════════════════════════════════
 
 let vadStream    = null;
@@ -685,7 +693,7 @@ async function handleAudioBlob(blob, mimeType) {
     const t   = transcript.toLowerCase().trim();
     console.log('[VAD] 📝 Transcript:', t);
 
-    const isWake   = t.includes('jarvis');
+    const isWake   = hasWake(t);
     const isUnlock = t.includes('authenticate') || t.includes('unlock') || t.includes('verify');
 
     // ── Active listen window: fired after bare wake word, awaiting follow-on ─
@@ -704,8 +712,7 @@ async function handleAudioBlob(blob, mimeType) {
     if (appState === 'mini' && isWake) {
       if (now - lastWakeTrigger < 2000) { console.log('[VAD] dedup — ignoring duplicate wake'); return; }
       lastWakeTrigger = now;
-      const cmd = t.replace(/hello\s+jarvis/gi,'').replace(/hey\s+jarvis/gi,'')
-                   .replace(/ok\s+jarvis/gi,'').replace(/\bjarvis\b/gi,'').trim();
+      const cmd = stripWake(t);
       speak('Yes, Sir?');
       openChat();
       if (cmd.length > 1) {
@@ -740,7 +747,7 @@ async function handleAudioBlob(blob, mimeType) {
 
 // ═══════════════════════════════════════════════════════════════════
 // WEB SPEECH API — parallel wake-word listener (works without server)
-// Runs alongside VAD as a reliable fallback for "Hello JARVIS"
+// Runs alongside VAD as a reliable fallback for "Hello CYPHER"
 // ═══════════════════════════════════════════════════════════════════
 let wsr = null;  // Web Speech Recognition instance
 let wsrActive = false;
@@ -781,7 +788,7 @@ function startWSR() {
       console.log('[WSR] Heard:', transcripts);
 
       for (const t of transcripts) {
-        const isWake   = t.includes('jarvis') || t.includes('j.a.r.v.i.s');
+        const isWake   = hasWake(t) || t.includes('c.y.p.h.e.r');
         const isUnlock = t.includes('authenticate') || t.includes('unlock') || t.includes('verify') || t.includes('open');
 
         // ── MINI: wake word → open chat ──────────────────────────────
@@ -789,12 +796,7 @@ function startWSR() {
           const now = Date.now();
           if (now - lastWakeTrigger < 2000) return; // dedup
           lastWakeTrigger = now;
-          const cmd = t
-            .replace(/hello\s+jarvis/gi, '')
-            .replace(/hey\s+jarvis/gi, '')
-            .replace(/ok\s+jarvis/gi, '')
-            .replace(/\bjarvis\b/gi, '')
-            .trim();
+          const cmd = stripWake(t);
           speak('Yes, Sir?');
           openChat();
           if (cmd.length > 1) setTimeout(() => sendMessage(cmd), 800);
@@ -874,7 +876,7 @@ function stopWSR() {
 
 
 // ═══════════════════════════════════════════════════════════════════
-// SOCKET.IO — connect to JARVIS server
+// SOCKET.IO — connect to CYPHER server
 // ═══════════════════════════════════════════════════════════════════
 function connectSocket() {
   if (socket && socket.connected) return;
@@ -892,7 +894,7 @@ function connectSocket() {
   });
 
   // ── Browser HUD active/inactive broadcast ─────────────────────────────────
-  // When the main JARVIS website (localhost:5173) tab is focused, it emits
+  // When the main CYPHER website (localhost:5173) tab is focused, it emits
   // this event so the overlay can pause its own WSR wake-word listener.
   // This prevents double-response (both overlay + website reacting at once).
   socket.on('browser:hud-active', (data) => {
@@ -902,21 +904,21 @@ function connectSocket() {
     // Dedup guard (lastWakeTrigger) prevents double-response if both fire.
   });
 
-  socket.on('jarvis:thinking', () => {
+  socket.on('cypher:thinking', () => {
     isThinking = true;
     $thinking.style.display = 'flex';
     setVoiceStatus(false, 'PROCESSING…');
   });
 
-  socket.on('jarvis:searching', () => {
+  socket.on('cypher:searching', () => {
     $status.textContent = 'SEARCHING WEB…';
   });
 
-  socket.on('jarvis:executing', (d) => {
+  socket.on('cypher:executing', (d) => {
     $status.textContent = `EXECUTING: ${d.action || '…'}`;
   });
 
-  socket.on('jarvis:response', (d) => {
+  socket.on('cypher:response', (d) => {
     isThinking = false;
     $thinking.style.display = 'none';
     $status.textContent = 'STANDBY';
@@ -928,7 +930,7 @@ function connectSocket() {
     setVoiceStatus(true, 'LISTENING — SPEAK YOUR COMMAND');
   });
 
-  socket.on('jarvis:error', (d) => {
+  socket.on('cypher:error', (d) => {
     isThinking = false;
     $thinking.style.display = 'none';
     $status.textContent = 'ERROR';
@@ -959,7 +961,7 @@ function addMessage(role, content) {
   div.className = 'msg ' + role;
   const lbl = document.createElement('div');
   lbl.className = 'msg-label';
-  lbl.textContent = role === 'user' ? 'YOU' : 'J.A.R.V.I.S.';
+  lbl.textContent = role === 'user' ? 'YOU' : 'C.Y.P.H.E.R.';
   const bubble = document.createElement('div');
   bubble.className = 'msg-bubble';
   bubble.textContent = content;
@@ -1144,7 +1146,7 @@ async function startReauth() {
 
   // Show rescanning spinner — keep window visible
   setState('rescanning');
-  if (window.jarvisElectron) window.jarvisElectron.setState('locked');
+  if (window.cypherElectron) window.cypherElectron.setState('locked');
 
   // ── Step 1: Try face auth ONLY if it hasn't failed recently (last 60s) ──
   // Avoids spinning the camera repeatedly when face auth conditions haven't changed.
@@ -1204,7 +1206,7 @@ async function startReauth() {
       startWSR();
     });
   } else {
-    // ── Step 3: Both failed — FAIL-OPEN so JARVIS is still usable ──
+    // ── Step 3: Both failed — FAIL-OPEN so CYPHER is still usable ──
     // This prevents the user being permanently locked out due to
     // camera/lighting/CDN issues unrelated to their identity.
     console.warn('[Auth] Both face and voice auth failed — failing open for usability');
@@ -1308,19 +1310,19 @@ $input.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat();
 // Right-click anywhere on the overlay → native menu (Re-authenticate, etc.)
 document.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (window.jarvisElectron?.showContextMenu) window.jarvisElectron.showContextMenu();
+  if (window.cypherElectron?.showContextMenu) window.cypherElectron.showContextMenu();
 });
 
 // Electron main process commands
-if (window.jarvisElectron) {
-  window.jarvisElectron.on('cmd:tray-click', () => {
+if (window.cypherElectron) {
+  window.cypherElectron.on('cmd:tray-click', () => {
     console.log('[IPC] tray-click, state:', appState);
     if      (appState === 'mini')   openChat();
     else if (appState === 'chat')   closeChat();
     else if (appState === 'locked') startReauth();  // Force-open reauth on shortcut
     // scanning/greeting: ignore (in progress)
   });
-  window.jarvisElectron.on('cmd:reauth', () => {
+  window.cypherElectron.on('cmd:reauth', () => {
     if (appState !== 'scanning' && appState !== 'rescanning') startReauth();
   });
 }
@@ -1364,7 +1366,7 @@ async function waitForServer(maxMs = 45000) {
 }
 
 async function boot() {
-  console.log('[JARVIS] Booting silent assistant...');
+  console.log('[CYPHER] Booting silent assistant...');
   setState('scanning');
   await delay(300);
 
@@ -1448,8 +1450,8 @@ async function boot() {
 }
 
 // ─── Tray: test mic ───────────────────────────────────────────────
-if (window.jarvisElectron) {
-  window.jarvisElectron.on('cmd:test-mic', async () => {
+if (window.cypherElectron) {
+  window.cypherElectron.on('cmd:test-mic', async () => {
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: true });
       s.getTracks().forEach(t => t.stop());

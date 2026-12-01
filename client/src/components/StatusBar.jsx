@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useJarvisContext } from '../context/JarvisContext';
+import { useCypherContext } from '../context/CypherContext';
 import { useSystemStats } from '../hooks/useSystemStats';
 import ThemeToggle from './ThemeToggle';
 
 const EXPERT_LABELS = {
-  jarvis: 'J.A.R.V.I.S.',
+  jarvis: 'C.Y.P.H.E.R.',
   physicist: 'Dr. Feynman',
   neurosurgeon: 'Dr. Chen',
   coach: 'Coach Elite',
@@ -15,7 +15,7 @@ const EXPERT_LABELS = {
 };
 
 const StatusBar = () => {
-  const { expertId, sessionId, connected, listening, speaking } = useJarvisContext();
+  const { expertId, sessionId, connected, listening, speaking } = useCypherContext();
   const { mongoStatus, apiStatus } = useSystemStats();
   const [time, setTime] = useState(new Date());
 
@@ -47,7 +47,7 @@ const StatusBar = () => {
     <div className="glass-panel status-bar" style={{ borderRadius: 'var(--radius)', overflow: 'hidden' }}>
       {/* Left */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <span className="status-logo">◈ J.A.R.V.I.S.</span>
+        <span className="status-logo">◈ C.Y.P.H.E.R.</span>
         <span style={{ color: 'var(--text-muted)', fontSize: '9px', letterSpacing: '0.1em' }}>v5.0.0</span>
         <span style={{ 
           background: 'rgba(var(--cyan-rgb),0.1)', 
@@ -58,7 +58,7 @@ const StatusBar = () => {
           letterSpacing: '0.12em',
           borderRadius: '2px',
         }}>
-          MODE: {(EXPERT_LABELS[expertId] || expertId || 'JARVIS').toUpperCase()}
+          MODE: {(EXPERT_LABELS[expertId] || expertId || 'CYPHER').toUpperCase()}
         </span>
       </div>
 

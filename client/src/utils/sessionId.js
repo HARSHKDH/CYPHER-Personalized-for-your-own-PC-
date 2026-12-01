@@ -4,7 +4,7 @@
  */
 import { v4 as uuidv4 } from 'uuid';
 
-const SESSION_KEY = 'jarvis_session_id';
+const SESSION_KEY = 'cypher_session_id';
 
 export const getSessionId = () => {
   let id = localStorage.getItem(SESSION_KEY);

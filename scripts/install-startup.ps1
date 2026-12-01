@@ -1,5 +1,5 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# JARVIS Auto-Startup Installer v3
+﻿# ─────────────────────────────────────────────────────────────────────────────
+# CYPHER Auto-Startup Installer v3
 # Compatible with Windows PowerShell 5.1+ and PowerShell 7+
 # Uses schtasks.exe — works on ALL Windows versions
 # Run as Administrator
@@ -8,18 +8,18 @@
 $ErrorActionPreference = "Continue"
 
 # ── Paths ────────────────────────────────────────────────────────────────────
-$JarvisRoot = Split-Path -Parent $PSScriptRoot
-$ServerDir  = Join-Path $JarvisRoot "server"
-$ClientDir  = Join-Path $JarvisRoot "client"
-$LogDir     = Join-Path $JarvisRoot "logs"
+$CypherRoot = Split-Path -Parent $PSScriptRoot
+$ServerDir  = Join-Path $CypherRoot "server"
+$ClientDir  = Join-Path $CypherRoot "client"
+$LogDir     = Join-Path $CypherRoot "logs"
 
 if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Path $LogDir | Out-Null }
 
 Write-Host ""
-Write-Host "  J.A.R.V.I.S  Auto-Startup Installer v3" -ForegroundColor Cyan
+Write-Host "  C.Y.P.H.E.R  Auto-Startup Installer v3" -ForegroundColor Cyan
 Write-Host "  ==========================================" -ForegroundColor DarkCyan
 Write-Host ""
-Write-Host "  JARVIS Root : $JarvisRoot" -ForegroundColor Gray
+Write-Host "  CYPHER Root : $CypherRoot" -ForegroundColor Gray
 Write-Host "  Server Dir  : $ServerDir"  -ForegroundColor Gray
 Write-Host "  Client Dir  : $ClientDir"  -ForegroundColor Gray
 Write-Host "  Log Dir     : $LogDir"      -ForegroundColor Gray
@@ -75,39 +75,39 @@ Write-Host ""
 
 # Remove old tasks silently first (ignore errors if tasks don't exist yet)
 $ErrorActionPreference = "SilentlyContinue"
-schtasks /Delete /TN "JARVIS_Server"  /F 2>&1 | Out-Null
-schtasks /Delete /TN "JARVIS_Client"  /F 2>&1 | Out-Null
-schtasks /Delete /TN "JARVIS_Browser" /F 2>&1 | Out-Null
+schtasks /Delete /TN "CYPHER_Server"  /F 2>&1 | Out-Null
+schtasks /Delete /TN "CYPHER_Client"  /F 2>&1 | Out-Null
+schtasks /Delete /TN "CYPHER_Browser" /F 2>&1 | Out-Null
 $ErrorActionPreference = "Continue"
 
 # Task 1: Server — runs at logon, no delay (delay is in the bat)
-$result = schtasks /Create /TN "JARVIS_Server" /TR "`"$ServerBat`"" /SC ONLOGON /RL LIMITED /F 2>&1
+$result = schtasks /Create /TN "CYPHER_Server" /TR "`"$ServerBat`"" /SC ONLOGON /RL LIMITED /F 2>&1
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "  [OK] JARVIS_Server task registered" -ForegroundColor Green
+    Write-Host "  [OK] CYPHER_Server task registered" -ForegroundColor Green
 } else {
-    Write-Host "  [WARN] JARVIS_Server: $result" -ForegroundColor Yellow
+    Write-Host "  [WARN] CYPHER_Server: $result" -ForegroundColor Yellow
 }
 
 # Task 2: Client — runs at logon (8s delay built into bat file)
-$result = schtasks /Create /TN "JARVIS_Client" /TR "`"$ClientBat`"" /SC ONLOGON /RL LIMITED /F 2>&1
+$result = schtasks /Create /TN "CYPHER_Client" /TR "`"$ClientBat`"" /SC ONLOGON /RL LIMITED /F 2>&1
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "  [OK] JARVIS_Client task registered (8s delay built-in)" -ForegroundColor Green
+    Write-Host "  [OK] CYPHER_Client task registered (8s delay built-in)" -ForegroundColor Green
 } else {
-    Write-Host "  [WARN] JARVIS_Client: $result" -ForegroundColor Yellow
+    Write-Host "  [WARN] CYPHER_Client: $result" -ForegroundColor Yellow
 }
 
 # Task 3: Browser — runs at logon (16s delay built into bat file)
-$result = schtasks /Create /TN "JARVIS_Browser" /TR "`"$BrowserBat`"" /SC ONLOGON /RL LIMITED /F 2>&1
+$result = schtasks /Create /TN "CYPHER_Browser" /TR "`"$BrowserBat`"" /SC ONLOGON /RL LIMITED /F 2>&1
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "  [OK] JARVIS_Browser task registered (16s delay built-in)" -ForegroundColor Green
+    Write-Host "  [OK] CYPHER_Browser task registered (16s delay built-in)" -ForegroundColor Green
 } else {
-    Write-Host "  [WARN] JARVIS_Browser: $result" -ForegroundColor Yellow
+    Write-Host "  [WARN] CYPHER_Browser: $result" -ForegroundColor Yellow
 }
 
 # ── Verify tasks were actually created ───────────────────────────────────────
 Write-Host ""
 Write-Host "  Verifying registered tasks..." -ForegroundColor Gray
-$tasks = @("JARVIS_Server", "JARVIS_Client", "JARVIS_Browser")
+$tasks = @("CYPHER_Server", "CYPHER_Client", "CYPHER_Browser")
 $allOk = $true
 foreach ($task in $tasks) {
     $check = schtasks /Query /TN $task 2>&1
@@ -122,17 +122,17 @@ foreach ($task in $tasks) {
 Write-Host ""
 Write-Host "  ========================================================" -ForegroundColor DarkCyan
 if ($allOk) {
-    Write-Host "  JARVIS auto-startup installed successfully!" -ForegroundColor Cyan
+    Write-Host "  CYPHER auto-startup installed successfully!" -ForegroundColor Cyan
 } else {
     Write-Host "  Some tasks failed. Try running as Administrator." -ForegroundColor Yellow
 }
 Write-Host ""
 Write-Host "  On next login, automatically:" -ForegroundColor White
-Write-Host "   1. JARVIS server starts silently (instant)"               -ForegroundColor Gray
+Write-Host "   1. CYPHER server starts silently (instant)"               -ForegroundColor Gray
 Write-Host "   2. Vite client starts silently (8s delay)"                -ForegroundColor Gray
 Write-Host "   3. Chrome opens http://localhost:5173 minimized (16s)"    -ForegroundColor Gray
 Write-Host "   4. Face detection auto-authenticates you"                  -ForegroundColor Gray
-Write-Host "   5. Say 'Hello JARVIS' to pop up the assistant"            -ForegroundColor Gray
+Write-Host "   5. Say 'Hello CYPHER' to pop up the assistant"            -ForegroundColor Gray
 Write-Host ""
 Write-Host "  Logs:"                                                      -ForegroundColor White
 Write-Host "   Server : $ServerLog"                                       -ForegroundColor Gray

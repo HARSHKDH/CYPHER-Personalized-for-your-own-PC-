@@ -1,7 +1,7 @@
 {
-  "name": "jarvis-server",
+  "name": "cypher-server",
   "version": "5.0.0",
-  "description": "J.A.R.V.I.S. AI Assistant — Node.js Backend",
+  "description": "C.Y.P.H.E.R. AI Assistant — Node.js Backend",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

@@ -3,15 +3,18 @@ import { useVoice } from './useVoice';
 import { useVADTranscribe } from './useVADTranscribe';
 import { useSocket } from './useSocket';
 import { getSessionId } from '../utils/sessionId';
+import { hasWakeWord, stripAllWakeWords, isBareWakeWord } from '../utils/wakeWords';
 
 const MAX_COMMAND_HISTORY = 50;
 
-// Wake words used by the server-transcription fallback (Electron / browsers
-// without a Google speech key). A command must contain one of these so we
-// don't forward ambient speech to the AI.
-const VAD_WAKE_WORDS = ['hello jarvis', 'hey jarvis', 'ok jarvis', 'jarvis', 'computer'];
+// Wake words for the server-transcription fallback (Electron / browsers without
+// a Google speech key) live in utils/wakeWords.js. A command must contain one
+// so we don't forward ambient speech to the AI.
 
-export const useJarvis = () => {
+// 'jarvis' is the persisted identifier for the default expert and for assistant
+// messages in stored chat history. It is never shown to the user (the visible
+// name comes from the label tables), so it stays to keep old history loading.
+export const useCypher = () => {
   const [messages, setMessages] = useState([]);
   const [thinking, setThinking] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -33,7 +36,7 @@ export const useJarvis = () => {
   voiceSpeakRef.current = voice.speak;
 
   // ── VAD "active listen" window ────────────────────────────────────────────
-  // When the VAD hears "Hello JARVIS" with NO inline command, it sets this
+  // When the VAD hears "Hello CYPHER" with NO inline command, it sets this
   // flag for 10 seconds. Any speech during that window is treated as the
   // follow-on command — no wake word required.
   const vadActivatedRef  = useRef(false);
@@ -52,9 +55,8 @@ export const useJarvis = () => {
   // backup in the browser (Web Speech API can silently drop out).
   const handleVadTranscript = useCallback((text) => {
     const lower = text.toLowerCase().trim();
-    const hasWakeWord = VAD_WAKE_WORDS.some(w => lower.includes(w));
 
-    if (!hasWakeWord) {
+    if (!hasWakeWord(lower)) {
       // No wake word — but accept if we're in the active listen window
       if (vadActivatedRef.current) {
         vadActivatedRef.current = false;
@@ -68,11 +70,7 @@ export const useJarvis = () => {
     }
 
     // Strip wake word to extract any inline command
-    let cmd = text;
-    for (const w of VAD_WAKE_WORDS) {
-      cmd = cmd.replace(new RegExp(w, 'ig'), '');
-    }
-    cmd = cmd.replace(/^[\s,.]+/, '').trim();
+    const cmd = stripAllWakeWords(text);
     console.log('[VAD] ✅ Wake word detected! Command:', cmd || '(activation only)');
 
     if (cmd.length > 0) {
@@ -97,26 +95,26 @@ export const useJarvis = () => {
 
   // Register socket event listeners
   useEffect(() => {
-    socket.on('jarvis:thinking', () => {
+    socket.on('cypher:thinking', () => {
       setThinking(true);
       setSearching(false);
       setExecuting(false);
     });
 
-    socket.on('jarvis:searching', () => {
+    socket.on('cypher:searching', () => {
       setSearching(true);
     });
 
-    socket.on('jarvis:executing', () => {
+    socket.on('cypher:executing', () => {
       setExecuting(true);
     });
 
-    socket.on('jarvis:response', (data) => {
+    socket.on('cypher:response', (data) => {
       setThinking(false);
       setSearching(false);
       setExecuting(false);
 
-      const jarvisMessage = {
+      const cypherMessage = {
         id: Date.now() + Math.random(),
         role: 'jarvis',
         content: data.display || data.speak,
@@ -129,7 +127,7 @@ export const useJarvis = () => {
         timestamp: data.timestamp || new Date().toISOString(),
       };
 
-      setMessages(prev => [...prev, jarvisMessage]);
+      setMessages(prev => [...prev, cypherMessage]);
 
       // Speak the response
       if (data.speak) {
@@ -137,7 +135,7 @@ export const useJarvis = () => {
       }
     });
 
-    socket.on('jarvis:error', (data) => {
+    socket.on('cypher:error', (data) => {
       setThinking(false);
       setSearching(false);
       setExecuting(false);
@@ -154,7 +152,7 @@ export const useJarvis = () => {
       }]);
     });
 
-    socket.on('jarvis:history', (data) => {
+    socket.on('cypher:history', (data) => {
       if (data.messages && data.messages.length > 0) {
         const formatted = data.messages.map(msg => ({
           id: msg._id || Date.now() + Math.random(),
@@ -170,7 +168,7 @@ export const useJarvis = () => {
     });
 
     // Delete confirmation gate
-    socket.on('jarvis:confirm_delete', (data) => {
+    socket.on('cypher:confirm_delete', (data) => {
       setThinking(false);
       setSearching(false);
       setExecuting(false);
@@ -180,7 +178,7 @@ export const useJarvis = () => {
     });
 
     // Power action confirmation gate (shutdown/restart/logoff)
-    socket.on('jarvis:confirm_action', (data) => {
+    socket.on('cypher:confirm_action', (data) => {
       setThinking(false);
       setSearching(false);
       setExecuting(false);
@@ -189,20 +187,20 @@ export const useJarvis = () => {
     });
 
     // Server-side cancel of a pending power action
-    socket.on('jarvis:cancel_action', () => {
+    socket.on('cypher:cancel_action', () => {
       setActionConfirmData(null);
     });
 
     return () => {
-      socket.off('jarvis:thinking');
-      socket.off('jarvis:searching');
-      socket.off('jarvis:executing');
-      socket.off('jarvis:response');
-      socket.off('jarvis:error');
-      socket.off('jarvis:history');
-      socket.off('jarvis:confirm_delete');
-      socket.off('jarvis:confirm_action');
-      socket.off('jarvis:cancel_action');
+      socket.off('cypher:thinking');
+      socket.off('cypher:searching');
+      socket.off('cypher:executing');
+      socket.off('cypher:response');
+      socket.off('cypher:error');
+      socket.off('cypher:history');
+      socket.off('cypher:confirm_delete');
+      socket.off('cypher:confirm_action');
+      socket.off('cypher:cancel_action');
     };
   // NOTE: 'voice' object intentionally excluded — it's a new object every render.
   // voice.speak is accessed via voiceSpeakRef.current to avoid restarting listeners.
@@ -229,7 +227,7 @@ export const useJarvis = () => {
     } else if (!voice.voiceSupported && voice.voiceEnabled) {
       // Web Speech API not supported — rely entirely on VAD fallback.
       // Log once so the user knows.
-      console.warn('[Jarvis] Web Speech API unavailable. Using Gemini VAD transcription fallback.');
+      console.warn('[Cypher] Web Speech API unavailable. Using Gemini VAD transcription fallback.');
     }
     // Re-run only when voice support or enabled status changes.
     // sendCommand changes are handled via sendCommandRef — no need to restart
@@ -238,7 +236,7 @@ export const useJarvis = () => {
   }, [voice.voiceSupported, voice.voiceEnabled]);
 
   /**
-   * Send a command to JARVIS
+   * Send a command to CYPHER
    */
   const sendCommand = useCallback((message) => {
     if (!message?.trim()) return;
@@ -246,12 +244,16 @@ export const useJarvis = () => {
     const lower = trimmed.toLowerCase();
 
     // ── Filter out bare wake-word-only utterances ──────────────────────────────
-    // If the user says just "Hello Jarvis" / "Hey Jarvis" with no command after,
+    // If the user says just "Hello Cypher" / "Hey Cypher" with no command after,
     // the wake word detector already handled it — don't forward to the AI.
-    const BARE_WAKE_WORDS = ['hello jarvis', 'hey jarvis', 'ok jarvis', 'jarvis', 'computer'];
-    if (BARE_WAKE_WORDS.some(w => lower === w)) return;
+    if (isBareWakeWord(lower)) return;
 
-    if (lower === 'mute jarvis' || lower === 'mute jarvis voice' || lower === 'jarvis mute') {
+    // "mute cypher" / "unmute cypher" — also accept the common mishearing "cipher".
+    const NAME = '(?:cypher|cipher)';
+    const MUTE_RE   = new RegExp(`^(?:mute ${NAME}(?: voice)?|${NAME} mute)$`);
+    const UNMUTE_RE = new RegExp(`^(?:unmute ${NAME}(?: voice)?|${NAME} unmute)$`);
+
+    if (MUTE_RE.test(lower)) {
       voice.setVoiceEnabled(false);
       setMessages(prev => [...prev, {
         id: Date.now() + Math.random(),
@@ -263,7 +265,7 @@ export const useJarvis = () => {
       }, {
         id: Date.now() + Math.random(),
         role: 'jarvis',
-        content: '🔇 JARVIS voice muted',
+        content: '🔇 CYPHER voice muted',
         speak: '',
         expertId,
         commandType: 'system',
@@ -272,7 +274,7 @@ export const useJarvis = () => {
       return;
     }
 
-    if (lower === 'unmute jarvis' || lower === 'unmute jarvis voice' || lower === 'jarvis unmute') {
+    if (UNMUTE_RE.test(lower)) {
       voice.setVoiceEnabled(true);
       setMessages(prev => [...prev, {
         id: Date.now() + Math.random(),
@@ -284,7 +286,7 @@ export const useJarvis = () => {
       }, {
         id: Date.now() + Math.random(),
         role: 'jarvis',
-        content: '🔊 JARVIS voice unmuted',
+        content: '🔊 CYPHER voice unmuted',
         speak: 'Unmuted',
         expertId,
         commandType: 'system',
@@ -340,7 +342,7 @@ export const useJarvis = () => {
         })
         .catch(err => {
           setThinking(false);
-          console.error('[Jarvis] REST fallback failed:', err);
+          console.error('[Cypher] REST fallback failed:', err);
           setMessages(prev => [...prev, {
             id: Date.now(),
             role: 'jarvis',

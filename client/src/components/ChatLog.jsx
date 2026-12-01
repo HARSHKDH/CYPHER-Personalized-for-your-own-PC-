@@ -1,10 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import MessageBubble from './MessageBubble';
 import ArcReactor from './ArcReactor';
-import { useJarvisContext } from '../context/JarvisContext';
+import { useCypherContext } from '../context/CypherContext';
 
 const ChatLog = () => {
-  const { messages, thinking, searching, executing } = useJarvisContext();
+  const { messages, thinking, searching, executing } = useCypherContext();
   const bottomRef = useRef(null);
 
   useEffect(() => {

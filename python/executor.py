@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-J.A.R.V.I.S. OS Controller — executor.py
+C.Y.P.H.E.R. OS Controller — executor.py
 Receives a JSON payload via sys.argv[1] and executes OS-level commands.
 Supports Windows (primary), with Mac/Linux fallbacks commented.
 """
@@ -430,7 +430,7 @@ def action_take_screenshot(target, details):
                 "$n = New-Object System.Windows.Forms.NotifyIcon; "
                 "$n.Icon = [System.Drawing.SystemIcons]::Information; "
                 "$n.Visible = $true; "
-                f"$n.ShowBalloonTip(6000, 'JARVIS — Screenshot Saved', "
+                f"$n.ShowBalloonTip(6000, 'CYPHER — Screenshot Saved', "
                 f"'Saved: {fname}`n{path_str}', "
                 "[System.Windows.Forms.ToolTipIcon]::Info); "
                 "Start-Sleep -Seconds 7; "

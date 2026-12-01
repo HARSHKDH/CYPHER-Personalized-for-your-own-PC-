@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { JarvisProvider } from './context/JarvisContext';
-import { useJarvisContext } from './context/JarvisContext';
+import { CypherProvider } from './context/CypherContext';
+import { useCypherContext } from './context/CypherContext';
 import BootSequence from './components/BootSequence';
 import HUD from './components/HUD';
 import VoiceAuth from './components/VoiceAuth';
@@ -11,9 +11,9 @@ import ThemeToggle from './components/ThemeToggle';
 import { useVoiceAuth } from './hooks/useVoiceAuth';
 import { useWakeWord } from './hooks/useWakeWord';
 
-// ── Bridge: reads deleteConfirmData from JarvisContext, shows modal ────────────
+// ── Bridge: reads deleteConfirmData from CypherContext, shows modal ────────────
 const DeleteConfirmBridge = () => {
-  const { deleteConfirmData, confirmDelete, cancelDelete } = useJarvisContext();
+  const { deleteConfirmData, confirmDelete, cancelDelete } = useCypherContext();
   return (
     <DeleteConfirmModal
       data={deleteConfirmData}
@@ -25,7 +25,7 @@ const DeleteConfirmBridge = () => {
 
 // ── Bridge: reads actionConfirmData (power actions), shows confirm modal ───────
 const ActionConfirmBridge = () => {
-  const { actionConfirmData, confirmAction, cancelAction } = useJarvisContext();
+  const { actionConfirmData, confirmAction, cancelAction } = useCypherContext();
   return (
     <ActionConfirmModal
       data={actionConfirmData}
@@ -50,11 +50,11 @@ const AuthenticatedApp = ({ skipBoot = false }) => {
         </>
       )}
       {booted && (
-        <JarvisProvider>
+        <CypherProvider>
           <HUD />
           <DeleteConfirmBridge />
           <ActionConfirmBridge />
-        </JarvisProvider>
+        </CypherProvider>
       )}
     </>
   );
@@ -107,7 +107,7 @@ const App = () => {
   // window between app start and checkEnrollmentStatus completing.
   // ─────────────────────────────────────────────────────────────────────────
   if (authStatus === 'checking') {
-    const cachedEnrolled = localStorage.getItem('jarvis_enrolled') === 'true';
+    const cachedEnrolled = localStorage.getItem('cypher_enrolled') === 'true';
 
     if (cachedEnrolled && !silentAuthDoneRef.current) {
       // User is enrolled → run face auth silently during boot animation

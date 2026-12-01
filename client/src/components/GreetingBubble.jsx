@@ -19,7 +19,7 @@ const GreetingBubble = ({ success, displayName = 'Sir', onDone }) => {
 
   const fullText = success
     ? `Hello, ${displayName}. Systems online. I'm at your service.`
-    : `Identity unverified. Access to JARVIS is restricted.`;
+    : `Identity unverified. Access to CYPHER is restricted.`;
 
   // Phase transitions
   useEffect(() => {
@@ -56,7 +56,7 @@ const GreetingBubble = ({ success, displayName = 'Sir', onDone }) => {
   const color  = success ? 'var(--green)' : 'var(--red)';
   const glow   = success ? 'rgba(var(--green-rgb),0.18)' : 'rgba(var(--red-rgb),0.18)';
   const border = success ? 'rgba(var(--green-rgb),0.28)' : 'rgba(var(--red-rgb),0.28)';
-  const label  = success ? 'J.A.R.V.I.S' : 'ACCESS DENIED';
+  const label  = success ? 'C.Y.P.H.E.R' : 'ACCESS DENIED';
 
   // CSS values per phase
   const styles = {

@@ -1,14 +1,17 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# JARVIS Auto-Startup Uninstaller
+﻿# ─────────────────────────────────────────────────────────────────────────────
+# CYPHER Auto-Startup Uninstaller
 # Run as Administrator
 # ─────────────────────────────────────────────────────────────────────────────
 
-$tasks = @("JARVIS_Server", "JARVIS_Client", "JARVIS_Electron", "JARVIS_Browser")
+# Include the pre-rename JARVIS_* names so an install made before the rename is
+# still cleaned up.
+$tasks = @("CYPHER_Server", "CYPHER_Client", "CYPHER_Electron", "CYPHER_Browser",
+           "JARVIS_Server", "JARVIS_Client", "JARVIS_Electron", "JARVIS_Browser")
 $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-$startupEntries = @("JARVIS_Server", "JARVIS_Client", "JARVIS_Electron", "JARVIS_Browser")
+$startupEntries = $tasks
 
 Write-Host ""
-Write-Host "  J.A.R.V.I.S  Startup Uninstaller" -ForegroundColor Cyan
+Write-Host "  C.Y.P.H.E.R  Startup Uninstaller" -ForegroundColor Cyan
 Write-Host "  ===================================" -ForegroundColor DarkCyan
 Write-Host ""
 
@@ -32,6 +35,6 @@ foreach ($entry in $startupEntries) {
 }
 
 Write-Host ""
-Write-Host "  All JARVIS startup entries removed." -ForegroundColor Cyan
-Write-Host "  JARVIS will no longer auto-start on login." -ForegroundColor Gray
+Write-Host "  All CYPHER startup entries removed." -ForegroundColor Cyan
+Write-Host "  CYPHER will no longer auto-start on login." -ForegroundColor Gray
 Write-Host ""

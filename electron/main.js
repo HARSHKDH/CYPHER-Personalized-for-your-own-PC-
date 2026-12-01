@@ -7,8 +7,19 @@ const http  = require('http');
 const fs    = require('fs');
 const { spawn } = require('child_process');
 
-// ── Root of the JARVIS project (one level above /electron) ───────────────────
+// ── Root of the CYPHER project (one level above /electron) ───────────────────
 const PROJECT_ROOT = path.join(__dirname, '..');
+
+// ── Keep the existing profile after the JARVIS -> CYPHER rename ──────────────
+// Electron derives its profile folder from package.json "name". Renaming the
+// package would silently start a brand-new profile and lose the saved
+// microphone permission, enrollment flag and chat session. If the old folder
+// exists, keep using it. Must run before requestSingleInstanceLock(), which
+// also reads userData.
+const LEGACY_USER_DATA = path.join(app.getPath('appData'), 'jarvis-assistant');
+if (fs.existsSync(LEGACY_USER_DATA)) {
+  app.setPath('userData', LEGACY_USER_DATA);
+}
 
 // ── Single instance guard ─────────────────────────────────────────────────────
 if (!app.requestSingleInstanceLock()) {
@@ -151,7 +162,7 @@ function startStaticServer() {
   });
 
   httpServer.listen(ASSISTANT_PORT, '127.0.0.1', () => {
-    console.log(`[JARVIS] Assistant serving on http://localhost:${ASSISTANT_PORT}`);
+    console.log(`[CYPHER] Assistant serving on http://localhost:${ASSISTANT_PORT}`);
   });
 }
 
@@ -226,7 +237,7 @@ function createWindow() {
   win.setIgnoreMouseEvents(true, { forward: true });
 
   win.webContents.on('did-finish-load', () => {
-    console.log('[JARVIS] Renderer loaded — http://localhost secure context active');
+    console.log('[CYPHER] Renderer loaded — http://localhost secure context active');
   });
 
   win.webContents.on('console-message', (_e, level, msg) => {
@@ -243,16 +254,16 @@ function createWindow() {
 // ── System tray ───────────────────────────────────────────────────────────────
 function createTray() {
   tray = new Tray(makeTrayIcon());
-  tray.setToolTip('J.A.R.V.I.S.  (Ctrl+Shift+Space to activate)');
+  tray.setToolTip('C.Y.P.H.E.R.  (Ctrl+Shift+Space to activate)');
 
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: '⬡  J.A.R.V.I.S. — System Assistant', enabled: false },
+    { label: '⬡  C.Y.P.H.E.R. — System Assistant', enabled: false },
     { type: 'separator' },
-    { label: '💬  Open JARVIS HUD (browser)',  click: () => shell.openExternal('http://localhost:5173') },
+    { label: '💬  Open CYPHER HUD (browser)',  click: () => shell.openExternal('http://localhost:5173') },
     { label: '🔄  Re-authenticate',            click: () => win?.webContents.send('cmd:reauth') },
     { label: '🎙  Test microphone',            click: () => win?.webContents.send('cmd:test-mic') },
     { type: 'separator' },
-    { label: '❌  Quit JARVIS', click: () => { isQuitting = true; app.quit(); } },
+    { label: '❌  Quit CYPHER', click: () => { isQuitting = true; app.quit(); } },
   ]));
 
   tray.on('click', () => win?.webContents.send('cmd:tray-click'));
@@ -282,13 +293,13 @@ ipcMain.on('set-state', (_e, state) => {
 ipcMain.on('show-context-menu', () => {
   if (!win) return;
   const menu = Menu.buildFromTemplate([
-    { label: '⬡  J.A.R.V.I.S.', enabled: false },
+    { label: '⬡  C.Y.P.H.E.R.', enabled: false },
     { type: 'separator' },
     { label: '🔄  Re-authenticate', click: () => win?.webContents.send('cmd:reauth') },
     { label: '💬  Open Full HUD', click: () => shell.openExternal('http://localhost:5173') },
     { label: '🎙  Test microphone', click: () => win?.webContents.send('cmd:test-mic') },
     { type: 'separator' },
-    { label: '❌  Quit JARVIS', click: () => { isQuitting = true; app.quit(); } },
+    { label: '❌  Quit CYPHER', click: () => { isQuitting = true; app.quit(); } },
   ]);
   menu.popup({ window: win });
 });
@@ -305,7 +316,7 @@ app.on('ready', async () => {
   createWindow();
   createTray();
 
-  // Global shortcut: Ctrl+Shift+Space = activate JARVIS from anywhere
+  // Global shortcut: Ctrl+Shift+Space = activate CYPHER from anywhere
   const shortcutKey = 'CommandOrControl+Shift+Space';
   const ok = globalShortcut.register(shortcutKey, () => {
     console.log('[Shortcut] Triggered →', shortcutKey);
@@ -314,7 +325,7 @@ app.on('ready', async () => {
   console.log('[Shortcut] Registered:', ok, '(' + shortcutKey + ')');
   if (!ok) console.warn('[Shortcut] FAILED — shortcut may be taken by another app');
 
-  // Auto-start is handled by jarvis-autostart.vbs (Startup-folder shortcut),
+  // Auto-start is handled by cypher-autostart.vbs (Startup-folder shortcut),
   // which launches Flask + this Electron app (which then starts server+client).
   // So DISABLE Electron's own login item — otherwise it registers a duplicate,
   // half-broken 'electron.app.Electron' Run entry that opens a bare Electron

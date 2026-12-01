@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-J.A.R.V.I.S. Voice Enrollment — enroll.py
+C.Y.P.H.E.R. Voice Enrollment — enroll.py
 Records 3 audio samples, generates a master voiceprint using resemblyzer,
 and outputs JSON to stdout.
 
@@ -63,7 +63,7 @@ GAP_BETWEEN     = 1.5     # seconds after sample_done before next phrase
 NUM_SAMPLES     = 3
 
 PHRASES = [
-    "JARVIS, all systems online",
+    "CYPHER, all systems online",
     "Activate security protocols",
     "Authorization confirmed, sir",
 ]
