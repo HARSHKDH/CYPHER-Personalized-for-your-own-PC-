@@ -514,6 +514,46 @@ const matchSystemFolder = (lower) => {
 };
 
 // ═══════════════════════════════════════════════════════════
+// MODEL RESPONSE PARSING
+// ═══════════════════════════════════════════════════════════
+// Gemini is asked for one JSON object, but it sometimes wraps it in ```json
+// fences, adds prose, or echoes the previous turn's JSON before the new one.
+// A greedy /\{...\}/ match then spans two objects and JSON.parse fails, so the
+// raw JSON ended up being read aloud. Instead, pull out every complete
+// top-level object (string-aware brace matching) and keep the LAST one that
+// looks like a CYPHER reply — that is the answer to the current message.
+const extractModelJson = (text) => {
+  if (!text) return null;
+  const candidates = [];
+  let depth = 0, start = -1, inString = false, escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { if (depth > 0) inString = true; continue; }
+    if (ch === '{') { if (depth === 0) start = i; depth++; }
+    else if (ch === '}' && depth > 0) {
+      depth--;
+      if (depth === 0 && start !== -1) { candidates.push(text.slice(start, i + 1)); start = -1; }
+    }
+  }
+  let fallback = null;
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    try {
+      const obj = JSON.parse(candidates[i]);
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
+      if (obj.action || obj.speak || obj.display || obj.response) return obj;
+      if (!fallback) fallback = obj;
+    } catch { /* not valid JSON — try the next one */ }
+  }
+  return fallback;
+};
+
+// ═══════════════════════════════════════════════════════════
 // PROCESS COMMAND
 // ═══════════════════════════════════════════════════════════
 
@@ -1056,30 +1096,22 @@ const processCommand = async (userInput, sessionId, expertId = 'jarvis', onSearc
   }
 
   // Parse JSON response from Gemini
-  let parsed = null;
-  try {
-    // Strip markdown code fences if Gemini wraps JSON in ```json ... ```
-    const cleaned = fullResponseText
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```\s*$/i, '')
-      .trim();
+  let parsed = extractModelJson(fullResponseText);
+  if (!parsed) console.warn('[Brain] JSON parse failed, using fallback');
 
-    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      parsed = JSON.parse(jsonMatch[0]);
-    }
-  } catch (e) {
-    console.warn('[Brain] JSON parse failed, using fallback');
-  }
-
-  // Fallback if JSON parsing fails
+  // Fallback if JSON parsing fails — but never read raw JSON or code fences aloud.
   if (!parsed) {
+    const plain = fullResponseText
+      .replace(/```[a-z]*\s*[\s\S]*?```/gi, ' ')   // drop fenced blocks
+      .replace(/\{[\s\S]*\}/g, ' ')                // drop stray JSON
+      .replace(/\s+/g, ' ')
+      .trim();
     parsed = {
       action: 'answer',
       target: '',
       details: {},
-      speak: fullResponseText.substring(0, 300) || 'I processed your request, sir.',
-      display: fullResponseText || 'Processing complete.',
+      speak: plain.substring(0, 300) || "Sorry sir, I didn't get a clear answer there. Could you ask again?",
+      display: plain || fullResponseText || 'Processing complete.',
       steps: [],
       webSearchUsed: false,
       commandType: 'chat',
