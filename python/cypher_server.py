@@ -113,6 +113,12 @@ except Exception as err:
     SBC_IMPORT_ERROR = str(err)
 
 try:
+    from send2trash import send2trash as _send2trash
+    SEND2TRASH_AVAILABLE = True
+except Exception:
+    SEND2TRASH_AVAILABLE = False
+
+try:
     from flask import Flask, jsonify, request
     from flask_cors import CORS
 except ImportError:
@@ -222,6 +228,12 @@ def _clean_search_term(value: str) -> str:
     return (value or '').strip().strip('"').strip("'")
 
 
+_SKIP_SEARCH_DIRS = {
+    'node_modules', '__pycache__', 'venv', 'env', 'site-packages',
+    'dist', 'build', 'AppData', '$RECYCLE.BIN', 'System Volume Information',
+}
+
+
 def _find_file(filename: str):
     term = _clean_search_term(filename)
     if not term:
@@ -232,7 +244,10 @@ def _find_file(filename: str):
     started = time.time()
 
     for root in _search_roots():
-        for dirpath, _, files in os.walk(root, topdown=True):
+        for dirpath, dirs, files in os.walk(root, topdown=True):
+            # Skip dependency/cache folders: thousands of files nobody means by
+            # "open/delete my file", and they slow the search down.
+            dirs[:] = [d for d in dirs if d not in _SKIP_SEARCH_DIRS and not d.startswith('.')]
             if time.time() - started > SEARCH_TIMEOUT_SEC:
                 return best_contains
             for fname in files:
@@ -1881,6 +1896,96 @@ def open_file():
             'message': f'Failed to open file: {err}',
             'filename': filename,
         }), 500
+
+
+# ── Voice delete: POST /find-file → user confirms → POST /delete-file ───────────
+# Deleting by voice is two steps. /find-file turns a spoken name into ONE exact
+# path, CYPHER asks "are you sure you want to delete <that file>?", and only
+# after a "yes" does /delete-file receive that exact path. Files go to the
+# Recycle Bin (recoverable). System, program and app-data locations, and
+# CYPHER's own folder, are refused outright.
+def _protected_roots():
+    user_root = _user_root()
+    roots = [
+        os.environ.get('SystemRoot', r'C:\Windows'),
+        os.environ.get('ProgramFiles', r'C:\Program Files'),
+        os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'),
+        os.environ.get('ProgramData', r'C:\ProgramData'),
+        str(user_root / 'AppData'),
+        str(Path(__file__).resolve().parent.parent),   # the CYPHER project itself
+    ]
+    return [os.path.normcase(os.path.abspath(r)) for r in roots if r]
+
+
+def _is_protected(path) -> bool:
+    try:
+        p = os.path.normcase(os.path.abspath(str(path)))
+    except Exception:
+        return True
+    for root in _protected_roots():
+        if p == root or p.startswith(root.rstrip('\\/') + os.sep):
+            return True
+    return False
+
+
+@app.route('/find-file', methods=['POST'])
+def find_file_route():
+    data = request.get_json(silent=True) or {}
+    filename = _clean_search_term(data.get('filename', ''))
+    if not filename:
+        return jsonify({'success': False, 'message': 'filename is required'}), 400
+
+    candidate = Path(filename)
+    found = candidate if (candidate.is_absolute() and candidate.is_file()) else _find_file(filename)
+    if not found or not Path(found).is_file():
+        return jsonify({'success': False, 'message': f'File not found: {filename}'}), 404
+
+    found = Path(found)
+    if _is_protected(found):
+        return jsonify({
+            'success': False,
+            'message': f'{found.name} is in a protected system location, so I will not delete it',
+        }), 403
+
+    return jsonify({
+        'success': True,
+        'path': str(found),
+        'filename': found.name,
+        'folder': found.parent.name,
+    })
+
+
+@app.route('/delete-file', methods=['POST'])
+def delete_file_route():
+    data = request.get_json(silent=True) or {}
+    raw = (data.get('path') or '').strip()
+    if not raw:
+        return jsonify({'success': False, 'message': 'path is required'}), 400
+
+    target = Path(raw)
+    if not target.is_absolute() or not target.is_file():
+        return jsonify({'success': False, 'message': f'File not found: {raw}'}), 404
+    if _is_protected(target):
+        return jsonify({'success': False, 'message': f'{target.name} is in a protected location'}), 403
+    if not SEND2TRASH_AVAILABLE:
+        return jsonify({
+            'success': False,
+            'message': 'send2trash is not installed, so the file cannot be moved to the Recycle Bin safely',
+        }), 500
+
+    try:
+        _send2trash(str(target))
+    except Exception as err:
+        return jsonify({'success': False, 'message': f'Could not delete {target.name}: {err}'}), 500
+    if target.exists():
+        return jsonify({'success': False, 'message': f'Could not delete {target.name}'}), 500
+
+    return jsonify({
+        'success': True,
+        'message': f'Moved {target.name} to the Recycle Bin',
+        'path': str(target),
+        'filename': target.name,
+    })
 
 
 # ── POST /open-folder ───────────────────────────────────────────────────────────

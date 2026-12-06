@@ -372,12 +372,18 @@ const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@mas
 const SESSION_ID = 'electron-' + Math.random().toString(36).slice(2, 10);
 
 // Wake-word matching (same rules as client/src/utils/wakeWords.js — this page is
-// standalone so it can't import it). Whole-word matches only, so "cipher" does
-// not fire inside "decipher". Speech engines often write "cypher" as "cipher".
-const WAKE_NAME_RE  = /\b(?:(?:hello|hey|okay|ok|hi|wake up)[\s,]+)?(?:cypher|cipher|sypher|sifer)\b/i;
-const WAKE_STRIP_RE = /\b(?:(?:hello|hey|okay|ok|hi|wake up)[\s,]+)?(?:cypher|cipher|sypher|sifer)\b[,.!?]?/gi;
-const hasWake   = (s) => WAKE_NAME_RE.test(s);
-const stripWake = (s) => s.replace(WAKE_STRIP_RE, ' ').replace(/\s+/g, ' ').trim();
+// standalone so it can't import it; keep the two in sync). Whole-word matches
+// only, so "cipher" never fires inside "decipher". Transcription often writes
+// "Cypher" as "cipher", "sypher" or "cyber"; "cyber" is also an ordinary word,
+// so it only counts at the start of what was said or right after a greeting.
+const WAKE_ANY_RE     = /\b(?:(?:(?:hello|hey|okay|ok|hi|wake up)[\s,]+)?(?:cypher|cipher|sypher|sifer|cypha)|(?:hello|hey|okay|ok|hi|wake up)[\s,]+(?:cyber|saifer))\b/i;
+const WAKE_ANY_ALL_RE = /\b(?:(?:(?:hello|hey|okay|ok|hi|wake up)[\s,]+)?(?:cypher|cipher|sypher|sifer|cypha)|(?:hello|hey|okay|ok|hi|wake up)[\s,]+(?:cyber|saifer))\b[,.!?]?/gi;
+const WAKE_LOOSE_START_RE = /^\s*(?:cyber|saifer)\b[,.!?]?/i;
+// Real words that transcription produces for "Cypher": only when said ALONE.
+const WAKE_BARE_ONLY_RE = /^\s*(?:(?:hello|hey|okay|ok|hi|wake up)[\s,]+)?(?:decipher|diaper|sapphire)\s*[,.!?]?\s*$/i;
+const hasWake   = (s) => WAKE_ANY_RE.test(s) || WAKE_LOOSE_START_RE.test(s) || WAKE_BARE_ONLY_RE.test(s);
+const stripWake = (s) => WAKE_BARE_ONLY_RE.test(s) ? ''
+  : s.replace(WAKE_LOOSE_START_RE, ' ').replace(WAKE_ANY_ALL_RE, ' ').replace(/\s+/g, ' ').trim();
 
 // ═══════════════════════════════════════════════════════════════════
 // STATE
@@ -528,10 +534,21 @@ function showGreeting(ok, onDone) {
 // ═══════════════════════════════════════════════════════════════════
 // SPEECH SYNTHESIS
 // ═══════════════════════════════════════════════════════════════════
+// While CYPHER is talking (plus a short tail) the microphone is ignored, so it
+// never hears its own "Yes, Sir?" and treats it as a command.
+let ttsBusyUntil = 0;
+const TTS_TAIL_MS = 600;
+function isTtsBusy() {
+  return window.speechSynthesis.speaking || Date.now() < ttsBusyUntil;
+}
+
 function speak(text) {
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.rate = 0.95; u.pitch = 0.85; u.volume = 1;
+  // Cover the gap before speechSynthesis.speaking turns true.
+  ttsBusyUntil = Date.now() + 1500;
+  u.onend = u.onerror = () => { ttsBusyUntil = Date.now() + TTS_TAIL_MS; };
   window.speechSynthesis.speak(u);
 }
 
@@ -549,22 +566,82 @@ let vadCtx       = null;
 let vadAnalyser  = null;
 let vadInterval  = null;
 let vadRecorder  = null;
-let vadChunks    = [];
 let vadVoiceFrames   = 0;
 let vadSilenceFrames = 0;
 let vadIsRecording   = false;
 let vadActive        = false;
 
-const VAD_VOICE_THRESH  = 5;    // RMS threshold — lowered from 10 to catch quiet/normal speech
-const VAD_VOICE_FRAMES  = 1;    // 1 frame before recording starts (~100ms) — catches first syllable
-const VAD_SILENCE_FRAMES= 6;    // frames of silence before recording stops (~600ms)
-const VAD_POLL_MS       = 100;  // poll every 100ms
-const VAD_MIN_BYTES     = 200;  // accept shorter clips
+// ── Adaptive voice detection ──────────────────────────────────────
+// The old fixed threshold (5) was BELOW normal room noise: a recording started
+// and never saw "silence", so nothing was ever transcribed and "Hey Cypher" was
+// never heard. Now the threshold follows the room's measured noise floor,
+// every clip is capped in length, and very short blips are dropped.
+const VAD_POLL_MS        = 100;  // check the level every 100 ms
+const VAD_MIN_THRESH     = 8;    // never treat anything quieter than this as speech
+const VAD_START_MARGIN   = 9;    // speech must be this far above the noise floor…
+const VAD_STOP_MARGIN    = 4;    // …and has ended once it falls back near it
+const VAD_VOICE_FRAMES   = 1;    // start recording on the first loud frame (keeps "hey")
+const VAD_SILENCE_FRAMES = 7;    // ~700 ms of quiet ends an utterance
+const VAD_MIN_VOICED     = 3;    // under 300 ms of speech = a click or bump, ignored
+const VAD_MAX_FRAMES     = 80;   // hard cap: 8 s per clip
+const VAD_MIN_BYTES      = 200;
 
-let lastWakeTrigger  = 0;       // dedup: ignore duplicate wake triggers within 2s
+let vadNoiseFloor  = null;       // learned background level
+const VAD_CALIBRATE_FRAMES = 15; // first 1.5 s: only measure the room, never record
+let vadCalibFrames = 0;
+let vadCalibSum    = 0;
+let vadClipFrames  = 0;
+let vadClipVoiced  = 0;
+let vadClipRmsSum  = 0;
+let vadLogTick     = 0;
+
+let lastWakeTrigger  = 0;       // dedup: the same wake word heard twice
 let faceAuthFailedAt = 0;       // timestamp of last face auth failure — skip re-scan if recent
-let vadListenWindow  = false;   // true for 8s after bare wake word — next speech = command
-let vadListenTimer   = null;    // timer to clear vadListenWindow
+let lastSpeechAt     = 0;       // last time the VAD heard speech above the room's noise
+let wakeSignalAt     = 0;       // last accepted offline wake (electron/wake-listener.ps1)
+let wakeSignalKind   = '';      // 'bare' ("Hey Cypher") or 'command' ("Hey Cypher, open…")
+
+function startVadRecording() {
+  const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+    ? 'audio/webm;codecs=opus' : 'audio/webm';
+  const chunks = [];                       // per-recording, so clips never mix
+  const rec = new MediaRecorder(vadStream, { mimeType: mime });
+  rec.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+  rec._chunks = chunks;
+  rec._startedAt = Date.now();
+  rec.start();
+  vadRecorder = rec;
+  vadIsRecording = true;
+  vadClipFrames = vadClipVoiced = vadClipRmsSum = 0;
+  vadSilenceFrames = 0;
+}
+
+function finishVadRecording() {
+  vadIsRecording = false;
+  const rec = vadRecorder;
+  const voiced = vadClipVoiced;
+  // A clip that hit the length cap is usually steady noise (fan, AC, music):
+  // raise the noise floor so it stops triggering.
+  if (vadClipFrames >= VAD_MAX_FRAMES) {
+    const avg = vadClipRmsSum / Math.max(1, vadClipFrames);
+    vadNoiseFloor = Math.max(vadNoiseFloor, avg - VAD_STOP_MARGIN);
+    console.log(`[VAD] Clip hit 8 s cap — noise floor raised to ${vadNoiseFloor.toFixed(1)}`);
+  }
+  const clipEnd = Date.now();
+  const clipStart = rec._startedAt || clipEnd;
+  rec.onstop = async () => {
+    const blob = new Blob(rec._chunks, { type: rec.mimeType });
+    if (voiced < VAD_MIN_VOICED || blob.size < VAD_MIN_BYTES) return;
+    await handleAudioBlob(blob, rec.mimeType, { clipStart, clipEnd });
+  };
+  try { rec.stop(); } catch {}
+}
+
+function abortVadRecording() {
+  vadIsRecording = false;
+  const rec = vadRecorder;
+  if (rec) { rec.onstop = null; try { rec.stop(); } catch {} }
+}
 
 async function startVAD() {
   if (vadActive) return;
@@ -572,16 +649,20 @@ async function startVAD() {
   vadVoiceFrames = vadSilenceFrames = 0;
 
   try {
-    vadStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, sampleRate: 16000 },
-      video: false,
-    });
-
-    vadCtx      = new (window.AudioContext || window.webkitAudioContext)();
-    const src   = vadCtx.createMediaStreamSource(vadStream);
-    vadAnalyser = vadCtx.createAnalyser();
-    vadAnalyser.fftSize = 512;
-    src.connect(vadAnalyser);
+    if (!vadStream) {
+      vadStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, sampleRate: 16000 },
+        video: false,
+      });
+    }
+    if (!vadCtx) {
+      vadCtx      = new (window.AudioContext || window.webkitAudioContext)();
+      const src   = vadCtx.createMediaStreamSource(vadStream);
+      vadAnalyser = vadCtx.createAnalyser();
+      vadAnalyser.fftSize = 512;
+      src.connect(vadAnalyser);
+    }
+    if (vadCtx.state === 'suspended') await vadCtx.resume().catch(() => {});
 
     const buf = new Uint8Array(vadAnalyser.frequencyBinCount);
 
@@ -598,39 +679,56 @@ async function startVAD() {
       $miniMic.style.opacity = (0.25 + lvl * 0.75).toString();
       $lockMic.style.opacity = (0.25 + lvl * 0.75).toString();
 
-      if (rms > VAD_VOICE_THRESH) {
-        vadVoiceFrames++;
-        vadSilenceFrames = 0;
-
-        if (!vadIsRecording && vadVoiceFrames >= VAD_VOICE_FRAMES) {
-          // ── Start recording ──────────────────────────────
-          vadChunks = [];
-          const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-            ? 'audio/webm;codecs=opus' : 'audio/webm';
-          vadRecorder = new MediaRecorder(vadStream, { mimeType: mime });
-          vadRecorder.ondataavailable = e => { if (e.data.size > 0) vadChunks.push(e.data); };
-          vadRecorder.start();
-          vadIsRecording = true;
-          console.log('[VAD] 🎙 Voice → recording');
-        }
-
-      } else {
-        vadSilenceFrames++;
+      // Don't listen to our own voice.
+      if (isTtsBusy()) {
+        if (vadIsRecording) abortVadRecording();
         vadVoiceFrames = 0;
+        return;
+      }
 
-        if (vadIsRecording && vadSilenceFrames >= VAD_SILENCE_FRAMES) {
-          // ── Stop recording → transcribe ──────────────────
-          vadIsRecording = false;
-          const recorder = vadRecorder;
-          recorder.onstop = async () => {
-            const blob = new Blob(vadChunks, { type: recorder.mimeType });
-            if (blob.size >= VAD_MIN_BYTES) {
-              await handleAudioBlob(blob, recorder.mimeType);
-            }
-          };
-          recorder.stop();
-          console.log('[VAD] 🔇 Silence → stopping');
+      // Calibrate on the room's real background level before listening.
+      if (vadNoiseFloor === null) {
+        vadCalibSum += rms;
+        if (++vadCalibFrames < VAD_CALIBRATE_FRAMES) return;
+        vadNoiseFloor = vadCalibSum / vadCalibFrames;
+        console.log(`[VAD] Calibrated — room noise level ${vadNoiseFloor.toFixed(1)}`);
+      }
+      const startThresh = Math.max(VAD_MIN_THRESH, vadNoiseFloor + VAD_START_MARGIN);
+      const stopThresh  = Math.max(VAD_MIN_THRESH * 0.75, vadNoiseFloor + VAD_STOP_MARGIN);
+
+      if (++vadLogTick % 100 === 0) {   // every ~10 s, for troubleshooting
+        console.log(`[VAD] level ${rms.toFixed(1)} · noise floor ${vadNoiseFloor.toFixed(1)} · speech above ${startThresh.toFixed(1)}`);
+      }
+
+      if (!vadIsRecording) {
+        // Learn the background level while nobody is talking; drift slowly
+        // even above the threshold so a steady new noise is absorbed.
+        vadNoiseFloor = rms < startThresh
+          ? vadNoiseFloor * 0.95 + rms * 0.05
+          : vadNoiseFloor * 0.995 + rms * 0.005;
+
+        if (rms > startThresh) {
+          if (++vadVoiceFrames >= VAD_VOICE_FRAMES) {
+            startVadRecording();
+            lastSpeechAt = Date.now();
+            console.log('[VAD] 🎙 Voice → recording');
+          }
+        } else {
+          vadVoiceFrames = 0;
         }
+        return;
+      }
+
+      // ── Recording ───────────────────────────────────────────────
+      vadClipFrames++;
+      vadClipRmsSum += rms;
+      if (rms > stopThresh) { vadClipVoiced++; vadSilenceFrames = 0; lastSpeechAt = Date.now(); }
+      else vadSilenceFrames++;
+
+      if (vadSilenceFrames >= VAD_SILENCE_FRAMES || vadClipFrames >= VAD_MAX_FRAMES) {
+        console.log(`[VAD] 🔇 End of speech (${(vadClipFrames / 10).toFixed(1)} s)`);
+        vadVoiceFrames = 0;
+        finishVadRecording();
       }
     }, VAD_POLL_MS);
 
@@ -650,10 +748,7 @@ async function startVAD() {
 function stopVAD() {
   vadActive = false;
   if (vadInterval) { clearInterval(vadInterval); vadInterval = null; }
-  if (vadIsRecording && vadRecorder?.state !== 'inactive') {
-    try { vadRecorder.stop(); } catch {}
-  }
-  vadIsRecording = false;
+  if (vadIsRecording) abortVadRecording();
   vadVoiceFrames = vadSilenceFrames = 0;
   // NOTE: We keep the stream alive so restarting VAD is instant
 }
@@ -665,7 +760,7 @@ function destroyVAD() {
 }
 
 // ── Convert blob → base64 → POST to /api/transcribe → handle result ──
-async function handleAudioBlob(blob, mimeType) {
+async function handleAudioBlob(blob, mimeType, meta = {}) {
   try {
     // FileReader: blob → base64
     const base64 = await new Promise((resolve, reject) => {
@@ -689,60 +784,160 @@ async function handleAudioBlob(blob, mimeType) {
     if (tErr) console.warn('[VAD] Transcribe server error:', tErr);
     if (!transcript) return;
 
-    const now = Date.now();
-    const t   = transcript.toLowerCase().trim();
-    console.log('[VAD] 📝 Transcript:', t);
-
-    const isWake   = hasWake(t);
-    const isUnlock = t.includes('authenticate') || t.includes('unlock') || t.includes('verify');
-
-    // ── Active listen window: fired after bare wake word, awaiting follow-on ─
-    if (!isWake && vadListenWindow) {
-      clearTimeout(vadListenTimer);
-      vadListenWindow = false;
-      console.log('[VAD] 🎤 Active listen → command:', t);
-      if (t.length > 1) {
-        if (appState !== 'chat') openChat();
-        setTimeout(() => sendMessage(transcript), appState === 'chat' ? 0 : 700);
-      }
-      return;
-    }
-
-    // ── MINI: wake word → open chat ──────────────────────────────
-    if (appState === 'mini' && isWake) {
-      if (now - lastWakeTrigger < 2000) { console.log('[VAD] dedup — ignoring duplicate wake'); return; }
-      lastWakeTrigger = now;
-      const cmd = stripWake(t);
-      speak('Yes, Sir?');
-      openChat();
-      if (cmd.length > 1) {
-        setTimeout(() => sendMessage(cmd), 800);
-      } else {
-        // Bare wake word — wait for follow-on utterance (8 seconds)
-        vadListenWindow = true;
-        clearTimeout(vadListenTimer);
-        vadListenTimer = setTimeout(() => { vadListenWindow = false; }, 8000);
-      }
-      return;
-    }
-
-    // ── LOCKED: wake word → skip face re-scan, go straight to voice auth ──
-    if (appState === 'locked' && (isWake || isUnlock)) {
-      if (now - lastWakeTrigger < 3000) { console.log('[VAD] dedup — ignoring locked trigger'); return; }
-      lastWakeTrigger = now;
-      startReauth();
-      return;
-    }
-
-    // ── CHAT: voice command (continuous listening while chat open) ─
-    if (appState === 'chat' && !isThinking && t.length > 0) {
-      if (interimDiv) { interimDiv.remove(); interimDiv = null; }
-      sendMessage(transcript); // send original-case transcript
-    }
+    console.log('[VAD] 📝 Transcript:', transcript);
+    handleHeard(transcript, meta);
 
   } catch (e) {
     console.warn('[VAD] Transcription error:', e.message);
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// WHAT TO DO WITH SOMETHING THE USER SAID
+// ─────────────────────────────────────────────────────────────────
+// Speech counts as a command only if it contains the wake word, or arrives
+// during a short follow-up window: after "Yes, Sir?", after each reply, and
+// while a yes/no question is waiting. Everything else (other people, TV,
+// music) is ignored, so it can listen all the time in the background.
+// ═══════════════════════════════════════════════════════════════════
+const FOLLOW_UP_MS         = 12000;
+const CONFIRM_FOLLOW_UP_MS = 25000;   // the server keeps a pending action for 30 s
+let followUpUntil = 0;
+const openFollowUp = (ms = FOLLOW_UP_MS) => { followUpUntil = Date.now() + ms; };
+// Judged by when the user STARTED speaking: transcription can take several
+// seconds, and speech that began inside the window must still count.
+const inFollowUp   = (startedAt = Date.now()) => startedAt < followUpUntil;
+
+// ── Offline wake word (Windows speech recognition, via electron/main.js) ──────
+// Fast and reliable for the fixed phrase "Hey Cypher". It is only trusted if
+// the VAD heard real speech above the room noise at the same moment, so a
+// steady hiss can never wake CYPHER.
+function speechHeardRecently() {
+  return vadIsRecording || Date.now() - lastSpeechAt < 2500;
+}
+
+function handleWakeSignal({ kind, confidence, text } = {}) {
+  const now = Date.now();
+  if (!speechHeardRecently()) {
+    console.log(`[Wake] Ignored "${text}" (${confidence}) — no speech above room noise`);
+    return;
+  }
+  if (appState === 'locked') {
+    if (now - lastWakeTrigger > 3000) { lastWakeTrigger = now; startReauth(); }
+    return;
+  }
+  if (appState !== 'mini' && appState !== 'chat') return;   // booting / verifying
+  if (hudActive) { console.log('[Wake] HUD tab is active — it will answer'); return; }
+  if (now - lastWakeTrigger < 1500) return;
+  lastWakeTrigger = now;
+  wakeSignalAt    = now;
+  wakeSignalKind  = kind === 'bare' ? 'bare' : 'command';
+  console.log(`[Wake] ✅ ${wakeSignalKind} wake (${confidence}): ${text}`);
+
+  if (appState !== 'chat') openChat();
+  openFollowUp();
+  if (wakeSignalKind === 'bare') {
+    speak('Yes, Sir?');
+    setVoiceStatus(true, 'LISTENING — SPEAK YOUR COMMAND');
+  } else {
+    // The command was in the same sentence; its transcript is on the way.
+    setVoiceStatus(false, 'PROCESSING…');
+  }
+}
+
+// Text from the offline recogniser. Only used to spot the wake word quickly;
+// the command itself still comes from the (more accurate) Gemini transcript.
+const OFFLINE_MIN_CONFIDENCE = 0.35;
+function handleOfflineHeard({ confidence = 0, text = '' } = {}) {
+  if (confidence < OFFLINE_MIN_CONFIDENCE || !hasWake(text)) return;
+  if (isTtsBusy()) return;                  // it heard CYPHER's own voice
+  const rest = stripWake(text).split(/\s+/).filter((w) => w.length > 1);
+  // "The cipher" / "Hey cypher" = just the wake word; anything longer has a command.
+  handleWakeSignal({ kind: rest.length >= 2 ? 'command' : 'bare', confidence, text });
+}
+
+if (window.cypherElectron) {
+  window.cypherElectron.on('cmd:heard', handleOfflineHeard);
+}
+
+// The clip that was being spoken when the offline wake fired IS the wake
+// sentence. Either listener can finish first, so allow a little slack.
+function isWakeUtterance({ clipStart, clipEnd } = {}) {
+  if (!wakeSignalAt || !clipEnd) return false;
+  return wakeSignalAt >= (clipStart || clipEnd) - 500 && wakeSignalAt <= clipEnd + 1500;
+}
+
+// Remove the wake phrase from the front of a transcript even when the name
+// was misspelled: "hey diaper open chrome", "decipher delete…", "a cipher …".
+function stripWakeGuess(text) {
+  if (hasWake(text)) return stripWake(text);
+  return text.replace(/^\s*(?:(?:hey|hello|hi|ok|okay|a|the)\b[\s,]*)?\S*(?:pher|fer|ber|per)\b[\s,.!?]*/i, '').trim();
+}
+
+function handleHeard(original, meta = {}) {
+  const text = (original || '').trim();
+  if (!text) return;
+  const t   = text.toLowerCase();
+  const now = Date.now();
+  const isWake = hasWake(t) || t.includes('c.y.p.h.e.r');
+
+  // ── The transcript of the sentence the offline listener already woke on ──
+  // For "Hey Cypher" on its own it was already answered with "Yes, Sir?".
+  // For "Hey Cypher, open Chrome" it carries the command. Either way it must
+  // not count as a second wake word.
+  if (isWakeUtterance(meta) && appState !== 'locked') {
+    if (wakeSignalKind === 'command') {
+      const cmd = stripWakeGuess(text);
+      if (cmd.length > 1) {
+        followUpUntil = 0;
+        sendMessage(cmd);
+      } else {
+        speak('Yes, Sir?');
+        setVoiceStatus(true, 'LISTENING — SPEAK YOUR COMMAND');
+        openFollowUp();
+      }
+    }
+    return;
+  }
+
+  // ── LOCKED: wake word → verify identity first ──
+  if (appState === 'locked') {
+    const isUnlock = /\b(authenticate|unlock|verify)\b/.test(t);
+    if ((isWake || isUnlock) && now - lastWakeTrigger > 3000) {
+      lastWakeTrigger = now;
+      startReauth();
+    }
+    return;
+  }
+  if (appState !== 'mini' && appState !== 'chat') return;   // booting / verifying
+
+  // The full HUD tab is in front and handles voice itself.
+  if (hudActive) { console.log('[Voice] HUD tab is active — it will answer'); return; }
+
+  if (isWake) {
+    if (now - lastWakeTrigger < 1500) return;   // the same utterance heard twice
+    lastWakeTrigger = now;
+    const cmd = stripWake(text);
+    if (appState !== 'chat') openChat();
+    if (cmd.length > 1) {
+      sendMessage(cmd);                         // "Hey Cypher, open Chrome"
+    } else {
+      speak('Yes, Sir?');                       // "Hey Cypher" … then the command
+      setVoiceStatus(true, 'LISTENING — SPEAK YOUR COMMAND');
+      openFollowUp();
+    }
+    return;
+  }
+
+  if (inFollowUp(meta.clipStart)) {
+    if (isThinking) return;
+    if (appState !== 'chat') openChat();
+    followUpUntil = 0;                          // used up; reopened when CYPHER replies
+    sendMessage(text);
+    return;
+  }
+
+  console.log('[Voice] Ignored (no wake word):', t);
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -787,39 +982,11 @@ function startWSR() {
       );
       console.log('[WSR] Heard:', transcripts);
 
-      for (const t of transcripts) {
-        const isWake   = hasWake(t) || t.includes('c.y.p.h.e.r');
-        const isUnlock = t.includes('authenticate') || t.includes('unlock') || t.includes('verify') || t.includes('open');
-
-        // ── MINI: wake word → open chat ──────────────────────────────
-        if (appState === 'mini' && isWake) {
-          const now = Date.now();
-          if (now - lastWakeTrigger < 2000) return; // dedup
-          lastWakeTrigger = now;
-          const cmd = stripWake(t);
-          speak('Yes, Sir?');
-          openChat();
-          if (cmd.length > 1) setTimeout(() => sendMessage(cmd), 800);
-          return;
-        }
-
-        // ── LOCKED: wake word → skip face re-scan, go to voice auth ──
-        if (appState === 'locked' && (isWake || isUnlock)) {
-          const now = Date.now();
-          if (now - lastWakeTrigger < 3000) return; // dedup
-          lastWakeTrigger = now;
-          startReauth();
-          return;
-        }
-
-        // ── CHAT: continuous voice commands ──────────────────────────
-        if (appState === 'chat' && !isThinking && t.length > 3) {
-          if (interimDiv) { interimDiv.remove(); interimDiv = null; }
-          const original = result[0].transcript.trim();
-          sendMessage(original);
-          return;
-        }
-      }
+      // Prefer the alternative that contains the wake word, else the best guess.
+      if (isTtsBusy()) return;                  // our own voice
+      const pick = Array.from({ length: result.length }, (_, i) => result[i].transcript.trim())
+        .find((s) => hasWake(s)) || result[0].transcript.trim();
+      handleHeard(pick);
     };
 
     wsr.onerror = (e) => {
@@ -882,11 +1049,16 @@ function connectSocket() {
   if (socket && socket.connected) return;
   if (socket) { socket.disconnect(); socket = null; }
 
-  socket = io(SERVER, { transports: ['websocket'], reconnectionDelay: 2000, reconnectionAttempts: 10 });
+  // Stays connected for the whole session (not just while the chat panel is
+  // open) and keeps retrying, so background voice commands always have a link.
+  socket = io(SERVER, { transports: ['websocket'], reconnectionDelay: 2000, reconnectionAttempts: Infinity });
 
   socket.on('connect', () => {
     console.log('[Socket] Connected:', socket.id);
     $status.textContent = 'NEURAL LINK ESTABLISHED · ' + socket.id.slice(0,6).toUpperCase();
+    // Tell the server the background agent is listening, so the HUD tab
+    // stays quiet while it is not in front (no double answers).
+    socket.emit('overlay:hello');
   });
 
   socket.on('disconnect', () => {
@@ -926,9 +1098,26 @@ function connectSocket() {
     if (interimDiv) { interimDiv.remove(); interimDiv = null; }
     addMessage('jarvis', d.display || d.speak);
     if (d.speak) speak(d.speak);
-    // Re-enable voice after response
+    // A follow-up can be said without the wake word for a few seconds.
+    openFollowUp();
     setVoiceStatus(true, 'LISTENING — SPEAK YOUR COMMAND');
   });
+
+  // Questions that need a spoken yes/no ("Are you sure you want to delete…?",
+  // "Are you sure you want to shut down?"). The answer is sent like any other
+  // command; the server recognises "yes"/"no" while the question is pending.
+  const askToConfirm = (d) => {
+    isThinking = false;
+    $thinking.style.display = 'none';
+    $status.textContent = 'WAITING FOR CONFIRMATION';
+    if (appState === 'mini') openChat();
+    addMessage('jarvis', d.display || d.speak || 'Please confirm.');
+    if (d.speak) speak(d.speak);
+    openFollowUp(CONFIRM_FOLLOW_UP_MS);
+    setVoiceStatus(true, 'SAY "YES" OR "NO"');
+  };
+  socket.on('cypher:confirm_delete', askToConfirm);
+  socket.on('cypher:confirm_action', askToConfirm);
 
   socket.on('cypher:error', (d) => {
     isThinking = false;
@@ -993,7 +1182,8 @@ function openChat() {
   connectSocket();
   setState('chat');
   $chat.style.animation = 'chatIn 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards';
-  // VAD keeps running in chat state — any detected speech = a command
+  // Opened by hand (click / shortcut): speak straight away without the wake word.
+  openFollowUp(15000);
   setVoiceStatus(true, 'LISTENING — SPEAK YOUR COMMAND');
   $input.focus();
 }
@@ -1002,9 +1192,16 @@ function closeChat() {
   setState('mini');
   setVoiceStatus(false, 'VOICE STANDBY');
   if (interimDiv) { interimDiv.remove(); interimDiv = null; }
-  if (socket) { socket.disconnect(); socket = null; }
+  followUpUntil = 0;
   speak('Goodbye, Sir.');
-  // VAD continues listening for wake word
+  // The socket stays connected and VAD keeps listening for "Hey Cypher".
+}
+
+// Start background listening: server link + microphone.
+function startListening() {
+  connectSocket();
+  startVAD();
+  startWSR();
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1170,8 +1367,7 @@ async function startReauth() {
     isAuthenticated = true;
     showGreeting(true, () => {
       setState('mini');
-      startVAD();
-      startWSR();
+      startListening();
     });
     return;
   }
@@ -1202,8 +1398,7 @@ async function startReauth() {
     isAuthenticated = true;
     showGreeting(true, () => {
       setState('mini');
-      startVAD();
-      startWSR();
+      startListening();
     });
   } else {
     // ── Step 3: Both failed — FAIL-OPEN so CYPHER is still usable ──
@@ -1214,8 +1409,7 @@ async function startReauth() {
     speak('Verification failed. Proceeding with limited access.');
     showGreeting(true, () => {
       setState('mini');
-      startVAD();
-      startWSR();
+      startListening();
     });
   }
 }
@@ -1374,23 +1568,27 @@ async function boot() {
   // profile fetches below actually work (and boot never hangs on a dead socket).
   serverReachable = await waitForServer();
 
-  // Check if a face profile and/or voice profile exists.
-  let hasFaceProfile  = false;
-  let hasVoiceProfile = false;
-  try {
-    const profileRes = await fetchWithTimeout(`${SERVER}/api/auth/face-profile`, {}, 6000).catch(() => null);
-    if (profileRes?.ok) {
-      const profile = await profileRes.json();
-      hasFaceProfile = !!(profile.faceEnrolled && profile.descriptor);
+  // Check if a face profile and/or voice profile exists. Retry, because a
+  // slow or just-started server used to make these time out — and a timeout
+  // was mistaken for "no profile", so face verification was silently skipped.
+  const getJson = async (url) => {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const r = await fetchWithTimeout(url, {}, 8000);
+        if (r.ok) return await r.json();
+      } catch {}
+      await delay(1500);
     }
-  } catch {}
-  try {
-    const statusRes = await fetchWithTimeout(`${SERVER}/api/auth/status`, {}, 6000).catch(() => null);
-    if (statusRes?.ok) {
-      const status = await statusRes.json();
-      hasVoiceProfile = !!status.isEnrolled;
-    }
-  } catch {}
+    return null;
+  };
+  const faceInfo   = await getJson(`${SERVER}/api/auth/face-profile`);
+  const statusInfo = await getJson(`${SERVER}/api/auth/status`);
+  const profilesUnknown = faceInfo === null && statusInfo === null;
+  // If the server never answered, assume a profile exists and try the face
+  // scan rather than skipping verification.
+  const hasFaceProfile  = profilesUnknown || !!(faceInfo?.faceEnrolled && faceInfo?.descriptor);
+  const hasVoiceProfile = !!statusInfo?.isEnrolled;
+  if (profilesUnknown) console.warn('[Boot] Could not read auth profiles — attempting face verification anyway');
 
   // ── No biometric profiles at all ──
   // First run or dev mode: nothing to authenticate against → skip auth and
@@ -1400,8 +1598,7 @@ async function boot() {
     isAuthenticated = true;
     showGreeting(true, () => {
       setState('mini');
-      startVAD();
-      startWSR();
+      startListening();
     });
     return;
   }
@@ -1423,8 +1620,7 @@ async function boot() {
       isAuthenticated = true;
       showGreeting(true, () => {
         setState('mini');
-        startVAD();
-        startWSR();
+        startListening();
       });
       return;
     }
@@ -1434,8 +1630,7 @@ async function boot() {
     console.warn('[Boot] Face auth failed — requiring voice authentication. Showing locked state.');
     isAuthenticated = false;
     setState('locked');
-    startVAD();
-    startWSR();
+    startListening();
     speak('Identity not verified. Voice authentication required.');
     return;
   }
@@ -1444,8 +1639,7 @@ async function boot() {
   console.log('[Boot] No face profile but voice profile exists — showing locked state for voice auth.');
   isAuthenticated = false;
   setState('locked');
-  startVAD();
-  startWSR();
+  startListening();
   speak('Voice authentication required.');
 }
 

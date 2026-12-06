@@ -48,18 +48,41 @@ function deleteLocalProfile(userId) {
 }
 
 // ── Lazy-load VoiceProfile only when Mongo is ready ───────────────────────────
+// Checked on EVERY call: caching the model meant that once MongoDB dropped,
+// queries were still sent to a dead connection and auth requests hung, so the
+// background agent decided there was no face profile and skipped verification.
 let VoiceProfile = null;
 function getModel() {
-  if (!VoiceProfile && isMongoReady()) {
-    VoiceProfile = require('../models/VoiceProfile');
-  }
+  if (!isMongoReady()) return null;
+  if (!VoiceProfile) VoiceProfile = require('../models/VoiceProfile');
   return VoiceProfile;
 }
+
+const MONGO_READ_TIMEOUT_MS = 3000;
+let lastSyncedProfileJson = '';
 
 async function findProfile(userId) {
   const Model = getModel();
   if (Model) {
-    try { return await Model.findOne({ userId }).lean(); } catch {}
+    try {
+      const doc = await Promise.race([
+        Model.findOne({ userId }).lean(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('MongoDB read timed out')), MONGO_READ_TIMEOUT_MS)),
+      ]);
+      if (doc) {
+        const { _id, __v, ...profile } = doc;
+        // Keep an offline copy so face/voice verification still works when
+        // MongoDB is unreachable. Only rewritten when the profile changes.
+        const json = JSON.stringify(profile);
+        if (json !== lastSyncedProfileJson) {
+          saveLocalProfile(userId, profile);
+          lastSyncedProfileJson = json;
+        }
+        return profile;
+      }
+    } catch (e) {
+      console.warn('[Auth] MongoDB read failed, using local profile:', e.message);
+    }
   }
   return loadLocalProfile(userId);
 }

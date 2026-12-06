@@ -27,13 +27,15 @@ const NO_API_KEY_MODE = !API_KEY || API_KEY.trim() === '';
 let genAI = null;
 let primaryModel = null;
 
-// Fallback model chain — tried in order if the primary returns 503
+// Fallback model chain — tried in order when a model is overloaded, rate
+// limited or retired. gemini-2.0-flash and the 1.5 models have been shut down
+// by Google (they return 404), so the "-latest" aliases are used instead.
 const MODEL_CHAIN = [
   'gemini-2.5-flash',
-  'gemini-2.0-flash',    // newer than 1.5 — try it first
-  'gemini-1.5-flash',
-  'gemini-1.5-flash-8b',
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
 ];
+const RETRY_NEXT_MODEL = /503|Service Unavailable|overloaded|429|quota|resource.?exhausted|404|no longer available|not.?found/i;
 
 if (!NO_API_KEY_MODE) {
   genAI = new GoogleGenerativeAI(API_KEY);
@@ -55,13 +57,13 @@ async function generateWithFallback(contents, generationConfig) {
       }
       return result;
     } catch (err) {
-      // Only retry on 503 (overloaded) — propagate all other errors immediately
-      if (err.message && (err.message.includes('503') || err.message.includes('Service Unavailable') || err.message.includes('overloaded'))) {
-        console.warn(`[Brain] ${modelName} returned 503 — trying next model...`);
+      // Overloaded, rate-limited or retired model → try the next one.
+      if (err.message && RETRY_NEXT_MODEL.test(err.message)) {
+        console.warn(`[Brain] ${modelName} unavailable — trying next model...`);
         lastError = err;
         continue;
       }
-      throw err; // 429, 400, auth errors etc — don't retry
+      throw err; // 400, auth errors etc — don't retry
     }
   }
   throw lastError; // all models failed

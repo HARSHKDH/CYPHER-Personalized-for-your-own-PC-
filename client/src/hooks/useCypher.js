@@ -39,28 +39,45 @@ export const useCypher = () => {
   // When the VAD hears "Hello CYPHER" with NO inline command, it sets this
   // flag for 10 seconds. Any speech during that window is treated as the
   // follow-on command — no wake word required.
-  const vadActivatedRef  = useRef(false);
-  const vadActivateTimer = useRef(null);
+  const vadListenUntilRef = useRef(0);
 
-  const activateVadListen = useCallback(() => {
-    vadActivatedRef.current = true;
-    clearTimeout(vadActivateTimer.current);
-    vadActivateTimer.current = setTimeout(() => {
-      vadActivatedRef.current = false;
-    }, 10000); // 10-second listen window
+  // Opened after "Yes, Sir?", after every reply (so follow-ups need no wake
+  // word) and for longer while a yes/no confirmation is waiting. Judged by
+  // when the user STARTED speaking, because transcription can take seconds.
+  const activateVadListen = useCallback((ms = 12000) => {
+    vadListenUntilRef.current = Date.now() + ms;
+  }, []);
+
+  // ── One listener at a time ─────────────────────────────────────────────────
+  // When the background agent (Electron) is running, it answers "Hey Cypher"
+  // whenever this tab is NOT in front; this tab only listens while it is
+  // visible and focused. Otherwise both would answer the same command.
+  const [overlayPresent, setOverlayPresent] = useState(false);
+  const [hudFocused, setHudFocused] = useState(
+    () => typeof document !== 'undefined' && !document.hidden && document.hasFocus()
+  );
+  useEffect(() => {
+    const update = () => setHudFocused(!document.hidden && document.hasFocus());
+    window.addEventListener('focus', update);
+    window.addEventListener('blur', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.removeEventListener('focus', update);
+      window.removeEventListener('blur', update);
+      document.removeEventListener('visibilitychange', update);
+    };
   }, []);
 
   // ── Server-transcription voice fallback ───────────────────────────────────
   // Runs at all times in parallel — primary listener in Electron, reliable
   // backup in the browser (Web Speech API can silently drop out).
-  const handleVadTranscript = useCallback((text) => {
+  const handleVadTranscript = useCallback((text, meta = {}) => {
     const lower = text.toLowerCase().trim();
 
     if (!hasWakeWord(lower)) {
-      // No wake word — but accept if we're in the active listen window
-      if (vadActivatedRef.current) {
-        vadActivatedRef.current = false;
-        clearTimeout(vadActivateTimer.current);
+      // No wake word — but accept if the user started speaking inside the window
+      if ((meta.startedAt || Date.now()) < vadListenUntilRef.current) {
+        vadListenUntilRef.current = 0;
         console.log('[VAD] 🎤 Active listen → command:', text);
         sendCommandRef.current?.(text.trim());
       } else {
@@ -83,9 +100,9 @@ export const useCypher = () => {
     }
   }, [activateVadListen]);
 
-  // Always run VAD — primary background listener.
-  // Previously gated on voiceBackendFailed which caused long silence gaps.
-  const vadEnabled = voice.voiceEnabled;
+  // Run VAD whenever voice is on — unless the background agent is running and
+  // this tab is not in front (then the agent answers instead).
+  const vadEnabled = voice.voiceEnabled && !(overlayPresent && !hudFocused);
 
   useVADTranscribe(
     handleVadTranscript,
@@ -133,7 +150,11 @@ export const useCypher = () => {
       if (data.speak) {
         voiceSpeakRef.current?.(data.speak);
       }
+      // A follow-up can be said without the wake word for a few seconds.
+      activateVadListen();
     });
+
+    socket.on('overlay:present', (data) => setOverlayPresent(!!data?.present));
 
     socket.on('cypher:error', (data) => {
       setThinking(false);
@@ -173,8 +194,9 @@ export const useCypher = () => {
       setSearching(false);
       setExecuting(false);
       setDeleteConfirmData(data);
-      // Speak the confirmation request
+      // Speak the confirmation request; "yes"/"no" can then be said without the wake word.
       if (data.speak) voiceSpeakRef.current?.(data.speak);
+      activateVadListen(25000);
     });
 
     // Power action confirmation gate (shutdown/restart/logoff)
@@ -184,11 +206,13 @@ export const useCypher = () => {
       setExecuting(false);
       setActionConfirmData(data);
       if (data.speak) voiceSpeakRef.current?.(data.speak);
+      activateVadListen(25000);
     });
 
-    // Server-side cancel of a pending power action
+    // The server finished or dropped a pending confirmation — close any popup.
     socket.on('cypher:cancel_action', () => {
       setActionConfirmData(null);
+      setDeleteConfirmData(null);
     });
 
     return () => {
@@ -201,6 +225,7 @@ export const useCypher = () => {
       socket.off('cypher:confirm_delete');
       socket.off('cypher:confirm_action');
       socket.off('cypher:cancel_action');
+      socket.off('overlay:present');
     };
   // NOTE: 'voice' object intentionally excluded — it's a new object every render.
   // voice.speak is accessed via voiceSpeakRef.current to avoid restarting listeners.
@@ -409,11 +434,12 @@ export const useCypher = () => {
     setDeleteConfirmData(null);
   }, [deleteConfirmData, socket, sessionId]);
 
-  /** Cancel a pending delete */
+  /** Cancel a pending delete (also clears it on the server, so a later "yes" can't confirm it) */
   const cancelDelete = useCallback(() => {
     setDeleteConfirmData(null);
+    socket.emit('user:cancel_action', { sessionId });
     voice.speak('Delete cancelled, sir.');
-  }, [voice]);
+  }, [voice, socket, sessionId]);
 
   /** Confirm a pending power action (shutdown/restart/logoff) */
   const confirmAction = useCallback(() => {
