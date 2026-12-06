@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('cypherElectron', {
 
   // Listen for commands from main process (tray clicks, reauth etc.)
   on: (channel, fn) => {
-    const allowed = ['cmd:reauth', 'cmd:tray-click', 'cmd:test-mic'];
+    const allowed = ['cmd:reauth', 'cmd:tray-click', 'cmd:test-mic', 'cmd:heard'];
     if (allowed.includes(channel)) {
       ipcRenderer.on(channel, (_e, ...args) => fn(...args));
     }

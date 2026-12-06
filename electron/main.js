@@ -36,6 +36,10 @@ app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
 app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
 // Ensure the AudioContext starts even without user gesture (Electron-specific)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Keep listening at full speed while the overlay is hidden behind other windows.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AUTO-START: Spawn the Node server + Vite client if they aren't already up.
@@ -217,6 +221,10 @@ function createWindow() {
       preload:          path.join(__dirname, 'preload.js'),
       nodeIntegration:  false,
       contextIsolation: true,
+      // The overlay is a tiny pill usually behind whatever you're working on.
+      // Without this, Chromium slows its timers down and the microphone
+      // listener stalls for seconds at a time.
+      backgroundThrottling: false,
     },
   });
 
@@ -304,6 +312,51 @@ ipcMain.on('show-context-menu', () => {
   menu.popup({ window: win });
 });
 
+// ── Offline wake-word listener ────────────────────────────────────────────────
+// wake-listener.ps1 uses Windows' built-in speech recognition to transcribe
+// speech locally, without the internet. Each result is forwarded to the
+// overlay, which checks it for "Hey Cypher". Restarted automatically if it
+// stops (e.g. the microphone was unplugged).
+let wakeProc = null;
+let wakeRestarts = 0;
+
+function startWakeListener() {
+  if (process.platform !== 'win32' || isQuitting) return;
+  const script = path.join(__dirname, 'wake-listener.ps1');
+  wakeProc = spawn('powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script],
+    { windowsHide: true, shell: false });
+
+  let buffer = '';
+  wakeProc.stdout.on('data', (chunk) => {
+    buffer += chunk.toString('utf8');
+    let nl;
+    while ((nl = buffer.indexOf('\n')) !== -1) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (!line) continue;
+      if (line.startsWith('HEARD ')) {
+        const [, confidence, ...words] = line.split(' ');
+        wakeRestarts = 0;
+        // The overlay decides whether this contains "Hey Cypher".
+        win?.webContents.send('cmd:heard', { confidence: Number(confidence), text: words.join(' ') });
+      } else {
+        console.log('[Wake]', line);
+      }
+    }
+  });
+  wakeProc.stderr.on('data', (d) => console.warn('[Wake] stderr:', d.toString().trim()));
+  wakeProc.on('exit', (code) => {
+    wakeProc = null;
+    if (isQuitting) return;
+    // Back off if it keeps failing (e.g. no microphone); never give up entirely.
+    const delayMs = Math.min(5000 * 2 ** wakeRestarts, 60000);
+    wakeRestarts++;
+    console.warn(`[Wake] listener exited (code ${code}) — restarting in ${delayMs / 1000}s`);
+    setTimeout(startWakeListener, delayMs);
+  });
+}
+
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 app.on('ready', async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(true));
@@ -315,6 +368,7 @@ app.on('ready', async () => {
   startStaticServer();
   createWindow();
   createTray();
+  startWakeListener();
 
   // Global shortcut: Ctrl+Shift+Space = activate CYPHER from anywhere
   const shortcutKey = 'CommandOrControl+Shift+Space';
@@ -341,6 +395,7 @@ app.on('will-quit', () => {
   // Kill spawned children when Electron quits
   serverProc?.kill();
   clientProc?.kill();
+  wakeProc?.kill();
 });
 
 app.on('window-all-closed', (e) => { if (!isQuitting) e.preventDefault(); });
