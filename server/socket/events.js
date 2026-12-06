@@ -86,15 +86,94 @@ const CONFIRM_ACTIONS = {
   logoff_confirm: { action: 'logoff', details: {}, label: 'Log off Windows?', question: 'Are you sure you want to log off? Say yes to confirm', confirmSpeak: 'Logging you off', confirmLabel: 'Yes, Log Off' },
 };
 
+// ── Spoken answers to a pending confirmation ─────────────────────────────────
+// Checked BEFORE the AI sees the message, and only while something is actually
+// waiting for an answer. The whole utterance must be a yes/no phrase, so normal
+// speech can never confirm a delete by accident.
+const normalizeReply = (text) => String(text || '')
+  .toLowerCase()
+  .replace(/'/g, '')
+  .replace(/[^a-z\s]/g, ' ')
+  .replace(/\b(?:(?:hey|hi|hello|ok|okay)\s+)?(?:cypher|cipher|sypher|cyber)\b/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const YES_RE = /^(?:yes|yeah|yep|yup|sure|confirm|confirmed|do it|go ahead|proceed|affirmative|of course)(?: (?:please|sir|do it|go ahead|delete it|im sure|i am sure|confirm|yes))*$/;
+const NO_RE = /^(?:no|nope|nah|cancel|stop|abort|dont|do not|never mind|nevermind|forget it)(?: (?:please|sir|thanks|thank you|dont|do not|delete it|cancel|no))*$/;
+
+// Run a confirmed pending action (power action or file delete).
+const executePending = async (socket, sessionId, expertId, pending) => {
+  pendingActions.clear(sessionId);
+  socket.emit('cypher:executing', { action: pending.action, target: pending.target || '', sessionId });
+  const result = await executeOsCommand(
+    pending.action, pending.target || '', pending.details || {}, sessionId, pending.rawCommand || pending.action
+  );
+  socket.emit('cypher:cancel_action', { sessionId }); // closes any confirmation popup
+  socket.emit('cypher:response', {
+    speak: result.success ? (pending.confirmSpeak || 'Done, sir.') : `That didn't work, sir. ${result.message || ''}`,
+    display: `**${pending.label || pending.action}** ${result.success ? '✅' : '❌'}\n\n${result.message || ''}`,
+    action: pending.action, target: pending.target || '', success: result.success, executionResult: result,
+    sessionId, expertId: expertId || 'jarvis', webSearchUsed: false, commandType: pending.commandType || 'system',
+    timestamp: new Date().toISOString(),
+  });
+};
+
+const cancelPending = (socket, sessionId, expertId) => {
+  const had = pendingActions.get(sessionId);
+  pendingActions.clear(sessionId);
+  socket.emit('cypher:cancel_action', { sessionId });
+  socket.emit('cypher:response', {
+    speak: had ? 'Cancelled, sir.' : 'Nothing to cancel, sir.',
+    display: had ? '🚫 **Action cancelled**' : 'Nothing to cancel.',
+    action: 'answer', success: true, sessionId, expertId: expertId || 'jarvis',
+    webSearchUsed: false, commandType: 'system', timestamp: new Date().toISOString(),
+  });
+};
+
 const registerSocketEvents = (io) => {
+  // ── Who is listening? ──────────────────────────────────────────────────────
+  // The background agent (Electron overlay) and the full HUD tab both listen
+  // for "Hey Cypher". Exactly one should answer: the HUD while its tab is in
+  // front, the background agent the rest of the time.
+  const overlaySockets = new Set();
+  const hudActiveBySocket = new Map();
+  const anyHudActive = () => [...hudActiveBySocket.values()].some(Boolean);
+  const broadcastOverlayPresence = () => io.emit('overlay:present', { present: overlaySockets.size > 0 });
+
   io.on('connection', (socket) => {
     console.log(`[Socket] Client connected: ${socket.id}`);
+    socket.emit('overlay:present', { present: overlaySockets.size > 0 });
+
+    // The background agent announces itself after it connects.
+    socket.on('overlay:hello', () => {
+      overlaySockets.add(socket.id);
+      broadcastOverlayPresence();
+      socket.emit('browser:hud-active', { active: anyHudActive() });
+    });
 
     // ── USER:COMMAND ─────────────────────────────────────────────
     socket.on('user:command', async ({ message, sessionId, expertId }) => {
       if (!message || !sessionId) {
         socket.emit('cypher:error', { message: 'Invalid command payload' });
         return;
+      }
+
+      // ── Answer to a waiting confirmation ("yes" / "no") ──────────
+      const waiting = pendingActions.get(sessionId);
+      if (waiting) {
+        const reply = normalizeReply(message);
+        if (YES_RE.test(reply)) {
+          console.log(`[Socket] Confirmed by voice: ${waiting.action} ${waiting.target || ''}`);
+          await executePending(socket, sessionId, expertId, waiting);
+          return;
+        }
+        if (NO_RE.test(reply)) {
+          cancelPending(socket, sessionId, expertId);
+          return;
+        }
+        // Anything else: drop the pending action so it can't be confirmed later by surprise.
+        pendingActions.clear(sessionId);
+        socket.emit('cypher:cancel_action', { sessionId });
       }
       console.log(`[Socket] Command from ${sessionId}: "${message}" [Expert: ${expertId}]`);
       socket.emit('cypher:thinking', { sessionId });
@@ -125,11 +204,52 @@ const registerSocketEvents = (io) => {
       }
 
       // ── Delete requires confirmation — never execute silently ──
+      // Resolve the spoken name to ONE exact file first, then ask about that
+      // file by name. Only the confirmed path is ever deleted, and it goes to
+      // the Recycle Bin, not permanently.
       if (brainResult.action && DANGEROUS_ACTIONS.has(brainResult.action)) {
+        const requested = String(
+          brainResult.details?.filename || brainResult.details?.path || brainResult.target || ''
+        ).trim();
+        const reply = (speak, display) => socket.emit('cypher:response', {
+          speak, display: display || speak, action: 'answer', success: false, sessionId,
+          expertId: expertId || 'jarvis', webSearchUsed: false, commandType: 'file',
+          timestamp: new Date().toISOString(),
+        });
+
+        if (!requested) {
+          reply('Which file would you like me to delete, sir?');
+          return;
+        }
+
+        socket.emit('cypher:searching', { sessionId });
+        const found = await executeOsCommand('find_file', requested, { filename: requested }, sessionId, message);
+        if (!found?.success || !found.path) {
+          reply(
+            found?.message && /protected/i.test(found.message)
+              ? `${found.message}, sir.`
+              : `I couldn't find ${requested} on your system, sir.`
+          );
+          return;
+        }
+
+        const where = found.folder ? ` from ${found.folder}` : '';
+        const question = `Are you sure you want to delete ${found.filename}${where}? Say yes to confirm, or no to cancel.`;
+        pendingActions.set(sessionId, {
+          action: 'delete_file',
+          target: found.path,
+          details: { path: found.path },
+          label: `Delete ${found.filename}`,
+          confirmSpeak: `Done, sir. ${found.filename} has been moved to the Recycle Bin.`,
+          commandType: 'file',
+          rawCommand: message,
+        });
         socket.emit('cypher:confirm_delete', {
-          target: brainResult.target,
-          speak: `Sir, I am about to permanently delete "${brainResult.target}". Please confirm.`,
-          display: `⚠️ **Delete Confirmation Required**\n\nAbout to permanently delete:\n\n\`${brainResult.target}\`\n\nThis **cannot be undone**.`,
+          target: found.path,
+          filename: found.filename,
+          speak: question,
+          display: `⚠️ **Confirm delete**\n\n\`${found.path}\`\n\nIt will be moved to the Recycle Bin. Say **"yes"** to confirm or **"no"** to cancel.`,
+          timeoutMs: 30000,
           sessionId, expertId: expertId || 'jarvis',
         });
         return;
@@ -168,28 +288,11 @@ const registerSocketEvents = (io) => {
           });
           return;
         }
-        pendingActions.delete(sessionId);
-        socket.emit('cypher:executing', { action: pending.action, target: '', sessionId });
-        const result = await executeOsCommand(pending.action, pending.target || '', pending.details || {}, sessionId, pending.rawCommand || pending.action);
-        socket.emit('cypher:response', {
-          speak: result.success ? (pending.confirmSpeak || 'Done, sir.') : `That action failed, sir. ${result.message || ''}`,
-          display: `**${pending.action}** ${result.success ? '✅' : '❌'}\n\n${result.message || ''}`,
-          action: pending.action, target: '', success: result.success, executionResult: result,
-          sessionId, expertId: expertId || 'jarvis', webSearchUsed: false, commandType: 'system',
-          timestamp: new Date().toISOString(),
-        });
+        await executePending(socket, sessionId, expertId, pending);
         return;
       }
       if (brainResult.action === 'cancel') {
-        const had = pendingActions.get(sessionId);
-        pendingActions.delete(sessionId);
-        socket.emit('cypher:cancel_action', { sessionId });
-        socket.emit('cypher:response', {
-          speak: had ? 'Cancelled, sir.' : 'Nothing to cancel, sir.',
-          display: had ? '🚫 **Action cancelled**' : 'Nothing to cancel.',
-          action: 'answer', success: true, sessionId, expertId: expertId || 'jarvis',
-          webSearchUsed: false, commandType: 'system', timestamp: new Date().toISOString(),
-        });
+        cancelPending(socket, sessionId, expertId);
         return;
       }
 
@@ -499,16 +602,20 @@ const registerSocketEvents = (io) => {
     });
 
     // ── USER:CONFIRM_DELETE — user clicked YES in modal ──────────
-    socket.on('user:confirm_delete', async ({ target, sessionId, rawCommand }) => {
-      console.log(`[Socket] Delete confirmed: ${target}`);
-      socket.emit('cypher:executing', { action: 'delete_file', target, sessionId });
-      const result = await executeOsCommand('delete_file', target, {}, sessionId, rawCommand || `delete ${target}`);
+    // Only the path the server resolved and asked about can be deleted; a path
+    // sent by the client is never trusted on its own.
+    socket.on('user:confirm_delete', async ({ sessionId }) => {
+      const pending = pendingActions.get(sessionId);
+      if (pending && pending.action === 'delete_file') {
+        console.log(`[Socket] Delete confirmed (button): ${pending.target}`);
+        await executePending(socket, sessionId, 'jarvis', pending);
+        return;
+      }
       socket.emit('cypher:response', {
-        speak: result.success ? `Done, sir. "${target}" has been permanently deleted.` : `Deletion failed, sir. ${result.message}`,
-        display: `**Delete Operation** ${result.success ? '✅' : '❌'}\n\n\`\`\`\n${result.message}\n\`\`\``,
-        action: 'delete_file', target, success: result.success, executionResult: result,
-        sessionId, expertId: 'jarvis', webSearchUsed: false, commandType: 'file',
-        timestamp: new Date().toISOString(),
+        speak: 'That delete request has expired, sir. Please ask again.',
+        display: 'Delete request expired — nothing was deleted.',
+        action: 'answer', success: false, sessionId, expertId: 'jarvis',
+        webSearchUsed: false, commandType: 'file', timestamp: new Date().toISOString(),
       });
     });
 
@@ -523,23 +630,14 @@ const registerSocketEvents = (io) => {
         });
         return;
       }
-      pendingActions.delete(sessionId);
-      console.log(`[Socket] Power action confirmed: ${pending.action}`);
-      socket.emit('cypher:executing', { action: pending.action, target: '', sessionId });
-      const result = await executeOsCommand(pending.action, pending.target || '', pending.details || {}, sessionId, pending.rawCommand || pending.action);
-      socket.emit('cypher:response', {
-        speak: result.success ? (pending.confirmSpeak || 'Done, sir.') : `That action failed, sir. ${result.message || ''}`,
-        display: `**${pending.action}** ${result.success ? '✅' : '❌'}\n\n${result.message || ''}`,
-        action: pending.action, target: '', success: result.success, executionResult: result,
-        sessionId, expertId: expertId || 'jarvis', webSearchUsed: false, commandType: 'system',
-        timestamp: new Date().toISOString(),
-      });
+      console.log(`[Socket] Action confirmed (button): ${pending.action}`);
+      await executePending(socket, sessionId, expertId, pending);
     });
 
     // ── USER:CANCEL_ACTION — user clicked CANCEL / timeout on confirmation ──
     socket.on('user:cancel_action', ({ sessionId }) => {
       const had = pendingActions.get(sessionId);
-      pendingActions.delete(sessionId);
+      pendingActions.clear(sessionId);
       if (had) console.log(`[Socket] Power action cancelled: ${had.action}`);
     });
 
@@ -595,15 +693,20 @@ const registerSocketEvents = (io) => {
     socket.on('browser:hud-active', (data) => {
       const active = !!(data?.active);
       console.log(`[Socket] browser:hud-active from ${socket.id}: ${active}`);
-      // Broadcast to every OTHER connected client (the overlay, etc.)
-      socket.broadcast.emit('browser:hud-active', { active });
+      hudActiveBySocket.set(socket.id, active);
+      // Broadcast the combined state (any HUD tab in front?) to everyone else.
+      socket.broadcast.emit('browser:hud-active', { active: anyHudActive() });
     });
 
     // ── DISCONNECT ────────────────────────────────────────────────
     socket.on('disconnect', (reason) => {
       console.log(`[Socket] Client disconnected: ${socket.id} (${reason})`);
-      // When the website tab closes/disconnects, tell overlay to resume
-      socket.broadcast.emit('browser:hud-active', { active: false });
+      const wasOverlay = overlaySockets.delete(socket.id);
+      if (wasOverlay) broadcastOverlayPresence();
+      if (hudActiveBySocket.delete(socket.id)) {
+        // A HUD tab closed: tell the background agent whether any HUD is still in front.
+        socket.broadcast.emit('browser:hud-active', { active: anyHudActive() });
+      }
     });
   });
 };

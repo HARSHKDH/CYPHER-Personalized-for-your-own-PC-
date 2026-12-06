@@ -41,6 +41,8 @@ const executeOsCommand = async (action, target, details = {}, sessionId = '', ra
     action === 'record_start' ||
     action === 'record_stop' ||
     action === 'open_file' ||
+    action === 'find_file' ||
+    action === 'delete_file' ||
     action === 'open_folder' ||
     action === 'open_app' ||
     action === 'close_app' ||
@@ -107,6 +109,26 @@ const executeOsCommand = async (action, target, details = {}, sessionId = '', ra
         return { success: false, message: 'No filename specified', executionTimeMs: Date.now() - startTime };
       }
       body = JSON.stringify({ filename });
+    }
+    // find_file is internal only (not in the socket allow-list): it resolves a
+    // spoken name to one exact path before a delete is confirmed.
+    if (action === 'find_file') {
+      endpoint = '/find-file';
+      const filename = (details?.filename || target || '').trim();
+      if (!filename) {
+        return { success: false, message: 'No filename specified', executionTimeMs: Date.now() - startTime };
+      }
+      body = JSON.stringify({ filename });
+      requestTimeout = 12000; // the file search itself stops after 8 s
+    }
+    // delete_file only ever receives the exact path the user confirmed.
+    if (action === 'delete_file') {
+      endpoint = '/delete-file';
+      const filePath = (details?.path || target || '').trim();
+      if (!filePath) {
+        return { success: false, message: 'No file path specified', executionTimeMs: Date.now() - startTime };
+      }
+      body = JSON.stringify({ path: filePath });
     }
     if (action === 'open_folder') {
       endpoint = '/open-folder';

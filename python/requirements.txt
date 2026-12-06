@@ -9,3 +9,4 @@ pycaw
 comtypes
 pywhatkit
 screen-brightness-control
+send2trash
