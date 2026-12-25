@@ -8,7 +8,8 @@
     "server": "node server/index.js",
     "client": "cd client && npm run dev",
     "install:all": "npm install && cd server && npm install && cd ../client && npm install",
-    "install:python": "cd python && pip install -r requirements.txt"
+    "install:python": "cd python && pip install -r requirements.txt",
+    "test": "node test/version.test.js"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
