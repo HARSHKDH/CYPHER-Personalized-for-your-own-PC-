@@ -21,7 +21,7 @@
 
 [![CI](https://github.com/HARSHKDH/CYPHER-Personalized-for-your-own-PC-/actions/workflows/ci.yml/badge.svg)](https://github.com/HARSHKDH/CYPHER-Personalized-for-your-own-PC-/actions/workflows/ci.yml) · [Workflow results and preview artifacts](https://github.com/HARSHKDH/CYPHER-Personalized-for-your-own-PC-/actions/workflows/ci.yml) · [Author portfolio](https://harshkdh.github.io/)
 
-**Verification:** Version consistency test and frontend production build; not full desktop automation testing.
+**Verification:** Version consistency test, frontend production build and Chromium smoke tests for the unauthenticated screen and dark/light theme toggle. Full Windows desktop automation is not covered by Linux CI.
 
 **Demo scope:** Browser preview only; real desktop automation runs on Windows with configured services. When a preview job succeeds, its screenshot is available under the workflow run’s Artifacts section.
 
