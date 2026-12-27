@@ -19,6 +19,18 @@
 
 ---
 
+## Research publication
+
+**CYPHER: An Identity-Gated Voice Assistant for Windows Desktops with Allow-List Validation of LLM Function Calls**
+
+Khushi Rathore, Disha Kataria, Deepti Badlani, Divyanshi Solanki, and Harsh Khandelwal. *International Journal for Research Trends and Innovation (IJRTI)*, Vol. 11, Issue 12, December 2026, pp. i667–i675. Paper ID: IJRTI2612913.
+
+[Read the published article](https://ijrti.org/viewpaperforall.php?paper=IJRTI2612913) · [Paper PDF](https://ijrti.org/papers/IJRTI2612913.pdf)
+
+The paper describes an identity-gated Windows voice assistant, allow-list validation of LLM function calls and owner confirmation for high-risk actions. It distinguishes implemented controls from expected benefits and proposes an evaluation protocol; the publication should not be interpreted as independently validating every feature of this repository or its production readiness.
+
+---
+
 ## 📸 Screenshots
 
 > *Launch CYPHER with a double-click, speak your command, and watch the holographic HUD respond in real-time.*
