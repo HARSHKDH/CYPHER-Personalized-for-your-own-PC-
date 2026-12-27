@@ -17,6 +17,27 @@
 
 </div>
 
+## Quick review
+
+[![CI](https://github.com/HARSHKDH/CYPHER-Personalized-for-your-own-PC-/actions/workflows/ci.yml/badge.svg)](https://github.com/HARSHKDH/CYPHER-Personalized-for-your-own-PC-/actions/workflows/ci.yml) · [Workflow results and preview artifacts](https://github.com/HARSHKDH/CYPHER-Personalized-for-your-own-PC-/actions/workflows/ci.yml) · [Author portfolio](https://harshkdh.github.io/)
+
+**Verification:** Version consistency test and frontend production build; not full desktop automation testing.
+
+**Demo scope:** Browser preview only; real desktop automation runs on Windows with configured services. When a preview job succeeds, its screenshot is available under the workflow run’s Artifacts section.
+
+### Reproduce locally
+
+Requirements: Node.js 22. Run from the repository root; see the detailed setup below for environment variables and backend configuration.
+
+```bash
+npm test
+cd client
+npm install
+npm run build
+npm run dev
+```
+
+
 ---
 
 ## Research publication
