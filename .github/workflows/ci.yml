@@ -30,6 +30,23 @@ jobs:
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/portfolio-preview.log 2>&1 &
           for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           curl --fail --silent http://127.0.0.1:4173/ >/dev/null
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.57.0
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch({ headless: true });
+          try {
+            const page = await browser.newPage();
+            await page.goto('http://127.0.0.1:4173/', {waitUntil:'domcontentloaded'});
+          await page.getByText(/voice authentication/i).first().waitFor();
+          const light = page.getByRole('button', {name:'Switch to light theme'});
+          await light.waitFor();
+          await light.click();
+          await page.getByRole('button', {name:'Switch to dark theme'}).waitFor();
+          console.log('CYPHER smoke test passed: unauthenticated screen and theme toggle.');
+          } finally {
+            await browser.close();
+          }
+          JS
           npx --yes playwright@1.57.0 screenshot --viewport-size="1440,900" --wait-for-timeout=2500 http://127.0.0.1:4173/ "$RUNNER_TEMP/cypher.png"
       - name: Upload application screenshot
         uses: actions/upload-artifact@v4
