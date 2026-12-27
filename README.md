@@ -25,6 +25,12 @@
 
 **Demo scope:** Browser preview only; real desktop automation runs on Windows with configured services. When a preview job succeeds, its screenshot is available under the workflow run’s Artifacts section.
 
+### Application screenshot
+
+![CYPHER browser authentication screen](docs/screenshots/cypher.jpg)
+
+Actual browser capture from [this CI run](https://github.com/HARSHKDH/CYPHER-Personalized-for-your-own-PC-/actions/runs/52137330580). Windows desktop functions, microphone and camera authentication require configured local services.
+
 ### Reproduce locally
 
 Requirements: Node.js 22. Run from the repository root; see the detailed setup below for environment variables and backend configuration.
