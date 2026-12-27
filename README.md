@@ -11,7 +11,7 @@
 [![MongoDB](https://img.shields.io/badge/MongoDB-Database-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://mongodb.com)
 [![Socket.io](https://img.shields.io/badge/Socket.io-Realtime-010101?style=for-the-badge&logo=socket.io)](https://socket.io)
 
-> A **production-grade, voice-controlled AI assistant** modeled after Iron Man's J.A.R.V.I.S. —
+> A **voice-controlled AI assistant prototype** modeled after Iron Man's J.A.R.V.I.S. —
 > featuring an Iron Man HUD, 8 expert AI personas, full OS automation, and a floating Electron overlay.
 > Powered by **Google Gemini** (or Anthropic Claude), persisted with **MongoDB**, and automated with **Python + Selenium**.
 
@@ -31,9 +31,20 @@ The paper describes an identity-gated Windows voice assistant, allow-list valida
 
 ---
 
-## 📸 Screenshots
+## System workflow
 
-> *Launch CYPHER with a double-click, speak your command, and watch the holographic HUD respond in real-time.*
+```mermaid
+flowchart LR
+    A[Owner and wake phrase] --> B[React or Electron interface]
+    B --> C[Identity verification]
+    C --> D[Node.js and Socket.io]
+    D --> E[LLM function proposal]
+    E --> F[Action validation]
+    F --> G[Python desktop executor]
+    D --> H[(MongoDB)]
+```
+
+This is an architecture diagram, not a screenshot. Use a Windows test account and non-sensitive sample commands when recording a demonstration. Verify the current implementation before relying on identity or action controls for real tasks.
 
 ---
 
@@ -48,9 +59,9 @@ The paper describes an identity-gated Windows voice assistant, allow-list valida
 | 🌐 **Browser Control** | Google, YouTube, GitHub — navigate by voice |
 | 💬 **WhatsApp Automation** | Send messages and files via WhatsApp Web |
 | 🧠 **Persistent Memory** | MongoDB stores every conversation — ask about past sessions |
-| 🎙️ **Voice Authentication** | Face-api biometric enrollment & verification |
+| 🔐 **Identity Verification** | Face-api biometric enrollment & verification |
 | 🔴 **Iron Man HUD** | Glowing cyan holographic UI with animations, waveforms, and boot sequence |
-| ⚡ **Real-time Sync** | Socket.io bidirectional communication — zero-latency responses |
+| ⚡ **Real-time Sync** | Socket.io bidirectional communication — bidirectional event delivery |
 | 🪟 **Electron Overlay** | Floating always-on-top mini HUD on your desktop |
 | 🔐 **Secure Context** | Web Speech API via localhost HTTP server (works without keys) |
 | 🌗 **Light / Dark Theme** | One-click toggle on every screen, including boot and verification. Choice is remembered |
@@ -600,3 +611,8 @@ This project is for personal and educational use. All AI API usage must comply w
 **⭐ Star this repo if CYPHER impressed you!**
 
 </div>
+
+
+## Local verification
+
+From the repository root, `npm test` runs the version test declared in `package.json`. A complete desktop demonstration requires Windows, installed dependencies, configured API credentials, and a running database. Do not interpret the version test as a security or biometric evaluation.
